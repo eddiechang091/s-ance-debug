@@ -18,7 +18,7 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 
 ## Phase 2 — Frontend: input and samples
 - [x] 2.1 `SeanceInput.tsx`: textarea + "Begin the Séance" button, empty-input message, truncation note. (REQ-1)
-- [ ] 2.2 `lib/samples.ts`: the 3 sample errors (React TypeError, Python ModuleNotFoundError, EADDRINUSE). Clicking one fills the input and starts. (REQ-6)
+- [x] 2.2 `lib/samples.ts`: the 3 sample errors (React TypeError, Python ModuleNotFoundError, EADDRINUSE). Clicking one fills the input and starts. (REQ-6)
 - [ ] 2.3 `lib/api.ts`: POST client with loading/error states for 429 and network failure. (REQ-7)
 
 ## Phase 3 — The séance UI
