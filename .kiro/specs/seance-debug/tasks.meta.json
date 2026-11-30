@@ -1,0 +1,82 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.3 `api/otari.ts`: Otari chat-completions call with model fallback chain over `OTARI_MODELS`, 25s timeout per call. (Design)": [
+      {
+        "executionId": "f171dc05-be95-4fa7-a684-f658d253ae61",
+        "chatSessionId": "sess_7d76c135-842c-4e98-8528-83c44448fc82",
+        "timestamp": 1796053431652
+      },
+      {
+        "executionId": "961902a6-7967-4fa3-a0f8-33f627bbff0b",
+        "chatSessionId": "sess_df26ec83-e67a-42ee-a264-a9cc0f1fe9db",
+        "timestamp": 1796053684786
+      },
+      {
+        "executionId": "961902a6-7967-4fa3-a0f8-33f627bbff0b",
+        "chatSessionId": "sess_df26ec83-e67a-42ee-a264-a9cc0f1fe9db",
+        "timestamp": 1796053718653
+      }
+    ],
+    "1.2 `api/prompts.ts`: the 3 persona prompts + synthesis prompt, strict-JSON contracts. (REQ-2, REQ-3)": [
+      {
+        "executionId": "c8c3f2f3-bc4c-4a82-b670-b18f8080c4db",
+        "chatSessionId": "sess_b56ae7a8-6f9f-4d51-a79a-7b46065d36e2",
+        "timestamp": 1796053483287
+      },
+      {
+        "executionId": "c8c3f2f3-bc4c-4a82-b670-b18f8080c4db",
+        "chatSessionId": "sess_b56ae7a8-6f9f-4d51-a79a-7b46065d36e2",
+        "timestamp": 1796053564031
+      }
+    ],
+    "1.1 `api/seance.ts`: validate input (non-empty, truncate >8,000 chars), in-memory rate limit 20/min/IP with HTTP 429. (REQ-1, REQ-7)": [
+      {
+        "executionId": "e34b9243-3502-4c7f-b0a1-91d676eca0dd",
+        "chatSessionId": "sess_ea2a9517-c479-46ad-832e-ec8211a0a021",
+        "timestamp": 1796053949318
+      },
+      {
+        "executionId": "e34b9243-3502-4c7f-b0a1-91d676eca0dd",
+        "chatSessionId": "sess_ea2a9517-c479-46ad-832e-ec8211a0a021",
+        "timestamp": 1796054151876
+      }
+    ],
+    "1.4 Persona fan-out: 3 parallel calls; a failed/timeout persona becomes \"silent\", flow continues. (REQ-2)": [
+      {
+        "executionId": "6bde84d0-a95d-4428-a955-375f695bd59b",
+        "chatSessionId": "sess_67c209a2-b988-4284-a2e2-009ce0e90f76",
+        "timestamp": 1796054233500
+      },
+      {
+        "executionId": "6bde84d0-a95d-4428-a955-375f695bd59b",
+        "chatSessionId": "sess_67c209a2-b988-4284-a2e2-009ce0e90f76",
+        "timestamp": 1796055300696
+      }
+    ],
+    "1.5 Synthesis call → `{ summary, rootCause, diff, suspectLines }`; unparseable output falls back to a diff hunk built from the best persona fix. (REQ-3)": [
+      {
+        "executionId": "84dab1f4-6598-441a-8792-18be632f1a94",
+        "chatSessionId": "sess_f22c58ba-0744-4dee-9b37-4468bbc7914a",
+        "timestamp": 1796055889760
+      },
+      {
+        "executionId": "84dab1f4-6598-441a-8792-18be632f1a94",
+        "chatSessionId": "sess_f22c58ba-0744-4dee-9b37-4468bbc7914a",
+        "timestamp": 1796055987942
+      }
+    ],
+    "1.6 Deterministic fallback hints (regex) for EADDRINUSE / ModuleNotFoundError / Cannot-read-properties when all personas fail. (REQ-3)": [
+      {
+        "executionId": "ecce8d18-0966-4c65-b884-73e91d644115",
+        "chatSessionId": "sess_d617a13a-e463-4353-a7b4-cf8be1da8b13",
+        "timestamp": 1796056146856
+      },
+      {
+        "executionId": "ecce8d18-0966-4c65-b884-73e91d644115",
+        "chatSessionId": "sess_d617a13a-e463-4353-a7b4-cf8be1da8b13",
+        "timestamp": 1796056609636
+      }
+    ]
+  }
+}
