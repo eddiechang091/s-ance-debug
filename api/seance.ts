@@ -7,6 +7,12 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
+type PersonaResponse = {
+  diagnosis: string;
+  suspectLines: number[];
+  fix: string;
+};
+
 // In-memory rate limiter: 20 requests per minute per IP
 interface RateLimitEntry {
   count: number;
@@ -134,11 +140,6 @@ export default async function handler(
   } = await import('./prompts.js');
   const { callOtari, extractContent } = await import('./otari.js');
   
-  type PersonaResponse = {
-    diagnosis: string;
-    suspectLines: number[];
-    fix: string;
-  };
 
   // Define persona configurations
   const personaConfigs = [
@@ -302,7 +303,6 @@ function buildFallbackHints(errorText: string): {
   for (const pattern of patterns) {
     const match = errorText.match(pattern.regex);
     if (match) {
-      const fixMessage = pattern.fix(match);
       const diff = pattern.diffTemplate(match[1]);
       
       return {
