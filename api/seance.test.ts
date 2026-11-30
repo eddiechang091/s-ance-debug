@@ -23,8 +23,8 @@ function createMockRequest(
     },
     socket: {
       remoteAddress: '127.0.0.1',
-    } as any,
-  } as VercelRequest;
+    },
+  } as unknown as VercelRequest;
 }
 
 /**
