@@ -77,6 +77,52 @@
         "chatSessionId": "sess_d617a13a-e463-4353-a7b4-cf8be1da8b13",
         "timestamp": 1796056609636
       }
+    ],
+    "2.1 `SeanceInput.tsx`: textarea + \"Begin the Séance\" button, empty-input message, truncation note. (REQ-1)": [
+      {
+        "executionId": "c9ade10f-9e7f-419f-a8ea-1c580d8a1c13",
+        "chatSessionId": "sess_6022abea-08e1-433a-bb93-10c02e71b0fb",
+        "timestamp": 1796061410364
+      },
+      {
+        "executionId": "c9ade10f-9e7f-419f-a8ea-1c580d8a1c13",
+        "chatSessionId": "sess_6022abea-08e1-433a-bb93-10c02e71b0fb",
+        "timestamp": 1796062692251
+      }
+    ],
+    "2.2 `lib/samples.ts`: the 3 sample errors (React TypeError, Python ModuleNotFoundError, EADDRINUSE). Clicking one fills the input and starts. (REQ-6)": [
+      {
+        "executionId": "c52dae44-d06c-4915-a2b7-524603dcee68",
+        "chatSessionId": "sess_88fd5830-8863-4744-814f-79026810115e",
+        "timestamp": 1796065585482
+      },
+      {
+        "executionId": "c52dae44-d06c-4915-a2b7-524603dcee68",
+        "chatSessionId": "sess_88fd5830-8863-4744-814f-79026810115e",
+        "timestamp": 1796065607312
+      }
+    ],
+    "2.3 `lib/api.ts`: POST client with loading/error states for 429 and network failure. (REQ-7)": [
+      {
+        "executionId": "f627ffa0-ce68-4b49-8ba9-8c674bbb06d7",
+        "chatSessionId": "sess_df683d79-8665-483b-a5db-eb8dd3494e7b",
+        "timestamp": 1796065697453
+      },
+      {
+        "executionId": "f627ffa0-ce68-4b49-8ba9-8c674bbb06d7",
+        "chatSessionId": "sess_df683d79-8665-483b-a5db-eb8dd3494e7b",
+        "timestamp": 1796066459951
+      },
+      {
+        "executionId": "5147a2df-5b24-4236-818d-5d5d758ba7ff",
+        "chatSessionId": "sess_df683d79-8665-483b-a5db-eb8dd3494e7b",
+        "timestamp": 1796069123044
+      },
+      {
+        "executionId": "5147a2df-5b24-4236-818d-5d5d758ba7ff",
+        "chatSessionId": "sess_df683d79-8665-483b-a5db-eb8dd3494e7b",
+        "timestamp": 1796069193458
+      }
     ]
   }
 }
