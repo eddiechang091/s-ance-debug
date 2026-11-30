@@ -9,12 +9,12 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [ ] 0.4 Request the 4,000 Kiro credits (deadline Dec 1, 12:00 PM PT) and redeem the code before Dec 4.
 
 ## Phase 1 — Backend: the séance endpoint
-- [ ] 1.1 `api/seance.ts`: validate input (non-empty, truncate >8,000 chars), in-memory rate limit 20/min/IP with HTTP 429. (REQ-1, REQ-7)
-- [ ] 1.2 `api/prompts.ts`: the 3 persona prompts + synthesis prompt, strict-JSON contracts. (REQ-2, REQ-3)
-- [ ] 1.3 `api/otari.ts`: Otari chat-completions call with model fallback chain over `OTARI_MODELS`, 25s timeout per call. (Design)
-- [ ] 1.4 Persona fan-out: 3 parallel calls; a failed/timeout persona becomes "silent", flow continues. (REQ-2)
-- [ ] 1.5 Synthesis call → `{ summary, rootCause, diff, suspectLines }`; unparseable output falls back to a diff hunk built from the best persona fix. (REQ-3)
-- [ ] 1.6 Deterministic fallback hints (regex) for EADDRINUSE / ModuleNotFoundError / Cannot-read-properties when all personas fail. (REQ-3)
+- [x] 1.1 `api/seance.ts`: validate input (non-empty, truncate >8,000 chars), in-memory rate limit 20/min/IP with HTTP 429. (REQ-1, REQ-7)
+- [x] 1.2 `api/prompts.ts`: the 3 persona prompts + synthesis prompt, strict-JSON contracts. (REQ-2, REQ-3)
+- [x] 1.3 `api/otari.ts`: Otari chat-completions call with model fallback chain over `OTARI_MODELS`, 25s timeout per call. (Design)
+- [x] 1.4 Persona fan-out: 3 parallel calls; a failed/timeout persona becomes "silent", flow continues. (REQ-2)
+- [x] 1.5 Synthesis call → `{ summary, rootCause, diff, suspectLines }`; unparseable output falls back to a diff hunk built from the best persona fix. (REQ-3)
+- [x] 1.6 Deterministic fallback hints (regex) for EADDRINUSE / ModuleNotFoundError / Cannot-read-properties when all personas fail. (REQ-3)
 
 ## Phase 2 — Frontend: input and samples
 - [ ] 2.1 `SeanceInput.tsx`: textarea + "Begin the Séance" button, empty-input message, truncation note. (REQ-1)
