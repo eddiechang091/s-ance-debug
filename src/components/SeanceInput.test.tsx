@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SeanceInput from './SeanceInput';
@@ -8,7 +8,7 @@ describe('SeanceInput', () => {
     it('should disable button when input is empty', () => {
       const onSubmit = vi.fn();
       render(<SeanceInput onSubmit={onSubmit} />);
-      const button = screen.getByRole('button', { name: /Begin the Se/ });
+      const button = screen.getByRole('button', { name: /Begin the Séance/ });
       expect(button).toBeDisabled();
     });
     it('should enable button when valid input is present', async () => {
@@ -17,7 +17,7 @@ describe('SeanceInput', () => {
       render(<SeanceInput onSubmit={onSubmit} />);
       const textarea = screen.getByPlaceholderText(/Paste your error trace/);
       await user.type(textarea, 'Error');
-      const button = screen.getByRole('button', { name: /Begin the Se/ });
+      const button = screen.getByRole('button', { name: /Begin the Séance/ });
       expect(button).not.toBeDisabled();
     });
     it('should not call onSubmit when input is empty', async () => {
