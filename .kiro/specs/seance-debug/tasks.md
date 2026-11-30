@@ -17,7 +17,7 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [x] 1.6 Deterministic fallback hints (regex) for EADDRINUSE / ModuleNotFoundError / Cannot-read-properties when all personas fail. (REQ-3)
 
 ## Phase 2 — Frontend: input and samples
-- [ ] 2.1 `SeanceInput.tsx`: textarea + "Begin the Séance" button, empty-input message, truncation note. (REQ-1)
+- [x] 2.1 `SeanceInput.tsx`: textarea + "Begin the Séance" button, empty-input message, truncation note. (REQ-1)
 - [ ] 2.2 `lib/samples.ts`: the 3 sample errors (React TypeError, Python ModuleNotFoundError, EADDRINUSE). Clicking one fills the input and starts. (REQ-6)
 - [ ] 2.3 `lib/api.ts`: POST client with loading/error states for 429 and network failure. (REQ-7)
 
