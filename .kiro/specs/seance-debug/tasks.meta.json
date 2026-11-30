@@ -77,6 +77,18 @@
         "chatSessionId": "sess_d617a13a-e463-4353-a7b4-cf8be1da8b13",
         "timestamp": 1796056609636
       }
+    ],
+    "2.1 `SeanceInput.tsx`: textarea + \"Begin the Séance\" button, empty-input message, truncation note. (REQ-1)": [
+      {
+        "executionId": "c9ade10f-9e7f-419f-a8ea-1c580d8a1c13",
+        "chatSessionId": "sess_6022abea-08e1-433a-bb93-10c02e71b0fb",
+        "timestamp": 1796061410364
+      },
+      {
+        "executionId": "c9ade10f-9e7f-419f-a8ea-1c580d8a1c13",
+        "chatSessionId": "sess_6022abea-08e1-433a-bb93-10c02e71b0fb",
+        "timestamp": 1796062692251
+      }
     ]
   }
 }
