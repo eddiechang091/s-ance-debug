@@ -89,6 +89,18 @@
         "chatSessionId": "sess_6022abea-08e1-433a-bb93-10c02e71b0fb",
         "timestamp": 1796062692251
       }
+    ],
+    "2.2 `lib/samples.ts`: the 3 sample errors (React TypeError, Python ModuleNotFoundError, EADDRINUSE). Clicking one fills the input and starts. (REQ-6)": [
+      {
+        "executionId": "c52dae44-d06c-4915-a2b7-524603dcee68",
+        "chatSessionId": "sess_88fd5830-8863-4744-814f-79026810115e",
+        "timestamp": 1796065585482
+      },
+      {
+        "executionId": "c52dae44-d06c-4915-a2b7-524603dcee68",
+        "chatSessionId": "sess_88fd5830-8863-4744-814f-79026810115e",
+        "timestamp": 1796065607312
+      }
     ]
   }
 }
