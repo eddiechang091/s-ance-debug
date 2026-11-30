@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import handler from './seance';
+import handler, { clampSuspectLines } from './seance';
 
 /**
  * Mock request helper
@@ -630,7 +630,8 @@ describe('Synthesis call (task 1.5)', () => {
       }));
 
     const req = createMockRequest('POST', { 
-      errorText: 'TypeError at line 10'
+      // 10 lines, so the suspect line 10 is inside the pasted text
+      errorText: Array.from({ length: 10 }, (_, i) => `TypeError frame ${i + 1}`).join('\n')
     });
     const { res, status, json } = createMockResponse();
 
@@ -682,7 +683,8 @@ describe('Synthesis call (task 1.5)', () => {
       .mockReturnValueOnce('not valid json at all');
 
     const req = createMockRequest('POST', { 
-      errorText: 'EADDRINUSE :::3000 at server.js:42'
+      // 42 lines, so the suspect line 42 is inside the pasted text
+      errorText: Array.from({ length: 42 }, (_, i) => `EADDRINUSE :::3000 frame ${i + 1}`).join('\n')
     });
     const { res, status, json } = createMockResponse();
 
@@ -772,5 +774,122 @@ describe('Synthesis call (task 1.5)', () => {
     // Changed behavior: now provides fallback hints instead of null
     expect(response.consensus).not.toBeNull();
     expect(response.consensus.summary).toContain('spirits are silent');
+  });
+});
+
+describe('suspectLines clamp', () => {
+  describe('clampSuspectLines', () => {
+    it('drops an out-of-range value and keeps an in-range value', () => {
+      expect(clampSuspectLines([24, 3], 9)).toEqual([3]);
+    });
+
+    it('keeps the boundaries 1 and N, drops 0 and N+1', () => {
+      expect(clampSuspectLines([0, 1, 9, 10], 9)).toEqual([1, 9]);
+    });
+
+    it('drops negative, fractional, NaN, string and null entries', () => {
+      expect(clampSuspectLines([-1, 2.5, NaN, '3', null, 4], 9)).toEqual([4]);
+    });
+
+    it('preserves order', () => {
+      expect(clampSuspectLines([5, 2, 7], 9)).toEqual([5, 2, 7]);
+    });
+
+    it('returns [] when nothing is in range or input is not an array', () => {
+      expect(clampSuspectLines([24, 25], 9)).toEqual([]);
+      expect(clampSuspectLines(undefined, 9)).toEqual([]);
+      expect(clampSuspectLines('3', 9)).toEqual([]);
+    });
+  });
+
+  describe('handler applies the clamp to the consensus', () => {
+    const mockCallOtari = vi.fn();
+    const mockExtractContent = vi.fn();
+    const VALID_DIFF = '--- a/f.ts\n+++ b/f.ts\n@@ -1,1 +1,1 @@\n-a\n+b';
+    // 4 lines, so valid suspect lines are 1..4
+    const ERROR_TEXT = 'TypeError: boom\n    at a (x.ts:24:1)\n    at b (y.ts:5:1)\n    at c (z.ts:9:1)';
+
+    const personaJson = (suspectLines: number[]) =>
+      JSON.stringify({ diagnosis: 'Diagnosis. More.', suspectLines, fix: 'Do the thing' });
+
+    async function runHandler(errorText: string) {
+      vi.resetModules();
+      const { default: mockedHandler } = await import('./seance');
+      const { res, status, json } = createMockResponse();
+      await mockedHandler(createMockRequest('POST', { errorText }), res);
+      expect(status).toHaveBeenCalledWith(200);
+      return json.mock.calls[0][0];
+    }
+
+    beforeEach(() => {
+      vi.resetModules();
+      mockCallOtari.mockReset();
+      mockExtractContent.mockReset();
+      mockCallOtari.mockResolvedValue({ choices: [{ message: { content: '' } }] });
+      vi.doMock('./otari.js', () => ({
+        callOtari: mockCallOtari,
+        extractContent: mockExtractContent,
+      }));
+    });
+
+    afterEach(() => {
+      vi.doUnmock('./otari.js');
+    });
+
+    it('drops an out-of-range synthesis line and keeps an in-range one', async () => {
+      mockExtractContent
+        .mockReturnValueOnce(personaJson([2]))
+        .mockReturnValueOnce(personaJson([2]))
+        .mockReturnValueOnce(personaJson([2]))
+        .mockReturnValueOnce(JSON.stringify({
+          summary: 's',
+          rootCause: 'r',
+          diff: VALID_DIFF,
+          suspectLines: [24, 3],
+        }));
+
+      const response = await runHandler(ERROR_TEXT);
+
+      expect(response.consensus.suspectLines).toEqual([3]);
+    });
+
+    it('clamps the persona-based fallback consensus when synthesis fails', async () => {
+      mockExtractContent
+        .mockReturnValueOnce(personaJson([24, 2]))
+        .mockReturnValueOnce(personaJson([24]))
+        .mockReturnValueOnce(personaJson([24]))
+        .mockReturnValueOnce('not valid json');
+
+      const response = await runHandler(ERROR_TEXT);
+
+      expect(response.consensus.suspectLines).toEqual([2]);
+    });
+
+    it('clamps against the truncated text (last 8,000 chars), not the original', async () => {
+      mockExtractContent
+        .mockReturnValueOnce(personaJson([1]))
+        .mockReturnValueOnce(personaJson([1]))
+        .mockReturnValueOnce(personaJson([1]))
+        .mockReturnValueOnce(JSON.stringify({
+          summary: 's',
+          rootCause: 'r',
+          diff: VALID_DIFF,
+          suspectLines: [2, 3],
+        }));
+
+      // 8,100 chars => truncated to the last 8,000 chars, which is one single line
+      const response = await runHandler('x'.repeat(8100));
+
+      // N = 1 after truncation, so 2 and 3 are dropped
+      expect(response.consensus.suspectLines).toEqual([]);
+    });
+
+    it('keeps the deterministic hint line [1] when all personas fail', async () => {
+      mockCallOtari.mockRejectedValue(new Error('down'));
+
+      const response = await runHandler(ERROR_TEXT);
+
+      expect(response.consensus.suspectLines).toEqual([1]);
+    });
   });
 });
