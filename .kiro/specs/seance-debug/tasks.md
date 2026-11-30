@@ -22,9 +22,9 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [x] 2.3 `lib/api.ts`: POST client with loading/error states for 429 and network failure. (REQ-7)
 
 ## Phase 3 — The séance UI
-- [ ] 3.1 `GhostPanel.tsx`: three ghost cards (Sysadmin / Compiler / Duck) rendering progressively as persona results arrive; silent ghosts labelled. (REQ-2)
-- [ ] 3.2 `Planchette.tsx`: ouija planchette over the pasted error, CSS transform to `suspectLines[0]` within 3s, line highlight, no layout shift after settling. (REQ-4)
-- [ ] 3.3 `DiffView.tsx`: consensus summary + root cause + syntax-highlighted unified diff. (REQ-3)
+- [x] 3.1 `GhostPanel.tsx`: three ghost cards (Sysadmin / Compiler / Duck) rendering progressively as persona results arrive; silent ghosts labelled. (REQ-2)
+- [x] 3.2 `Planchette.tsx`: ouija planchette over the pasted error, CSS transform to `suspectLines[0]` within 3s, line highlight, no layout shift after settling. (REQ-4)
+- [x] 3.3 `DiffView.tsx`: consensus summary + root cause + syntax-highlighted unified diff. (REQ-3)
 - [ ] 3.4 Copy-diff (clipboard + "Diff copied — go banish it.") and Download `.patch`. (REQ-5)
 - [ ] 3.5 Séance visual theme: dark candlelit palette, serif display type, restrained animation. No jump-scares, no copyrighted assets. (Design)
 
