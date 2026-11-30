@@ -80,7 +80,7 @@ describe('SeanceInput', () => {
       render(<SeanceInput onSubmit={onSubmit} />);
       const textarea = screen.getByPlaceholderText(/Paste/);
       await user.type(textarea, 'Hello');
-      expect(screen.getByText(/5 \\/ 8000/)).toBeInTheDocument();
+      expect(screen.getByText(/5 \/ 8000/)).toBeInTheDocument();
     });
     it('should remove truncation note', async () => {
       const onSubmit = vi.fn();
