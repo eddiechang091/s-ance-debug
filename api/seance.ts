@@ -282,11 +282,61 @@ const PY_FRAME = /^[ \t]*File[ \t]+"[^"]*",[ \t]*line[ \t]+\d+/;
 // such as `src/internal/db.ts` still counts as user code.
 const NON_USER_FRAME = /node_modules|(?<![\w./\\-])internal[\\/]|(?<!\w)node:|site-packages|dist-packages/;
 
+// Source file extensions the fallback recognises, and the rule that ends a file name:
+// the extension must end the name (`x.jsx` stays `x.jsx`; `x.json`, `x.tsconfig` and
+// `x.ts.map` do not match a shorter extension). Shared by the persona-fix filename
+// heuristic and the stack-frame file lookup.
+const SOURCE_EXTENSIONS = 'tsx|jsx|ts|js|py|java|cpp|c|go|rs|rb';
+const FILE_NAME_END = '(?![\\w-]|\\.\\w)';
+
+// A location string such as `file:///app/src/a.tsx:24:15`, `C:\proj\a.ts:3:1`,
+// `https://host:3000/src/a.js:1:1` or `src/a.py`. The optional prefix (scheme or drive)
+// is dropped; group 1 is the path.
+const FRAME_LOCATION = new RegExp(
+  `^(?:file:\\/\\/(?:\\/(?=[A-Za-z]:))?(?:[A-Za-z]:)?|https?:\\/\\/[^\\/\\s]+\\/|[A-Za-z]:)?([^:()"'\\r\\n]+\\.(?:${SOURCE_EXTENSIONS}))${FILE_NAME_END}`,
+  'i'
+);
+
+/**
+ * Turn a path from a stack frame into a diff target relative to the project root.
+ * Drops the scheme and drive (done by FRAME_LOCATION), converts backslashes to
+ * slashes, drops a leading `/app/` (the usual container workdir), drops the leading
+ * `/`, and drops empty, `.` and `..` segments so the target can never leave the
+ * project. A relative `app/page.tsx` is kept as is. Returns null when nothing usable
+ * remains or the path holds control characters.
+ */
+function normaliseFramePath(path: string): string | null {
+  if (/[\u0000-\u001f\u007f]/.test(path)) return null;
+  const slashed = path.replace(/\\/g, '/').replace(/^\/app\//, '/');
+  const segments = slashed.split('/').filter((s) => s !== '' && s !== '.' && s !== '..');
+  return segments.length > 0 ? segments.join('/') : null;
+}
+
+/** The file named by a stack frame line, as a project-relative path, or null. */
+function frameFile(text: string): string | null {
+  let location: string | undefined;
+  const python = /^[ \t]*File[ \t]+"([^"]*)"/.exec(text);
+  if (python) {
+    location = python[1];
+  } else {
+    // `at fn (location)` or `at location`; the location is the last parenthesised group.
+    const parenthesised = /\(([^()]*)\)[ \t]*$/.exec(text);
+    location = parenthesised ? parenthesised[1] : text.replace(/^[ \t]*at[ \t]+(?:async[ \t]+)?/, '').trim();
+  }
+  const match = FRAME_LOCATION.exec(location);
+  return match ? normaliseFramePath(match[1]) : null;
+}
+
 export interface StackFrame {
   /** 1-based line of the frame in the pasted text (same numbering as splitErrorLines). */
   lineNumber: number;
   /** The frame line as pasted. */
   text: string;
+  /**
+   * Project-relative path of the file the frame names (for example
+   * `src/components/UserList.tsx`), or null when the frame names no recognised source file.
+   */
+  file: string | null;
 }
 
 /**
@@ -302,7 +352,7 @@ export function findFirstFrame(errorText: string): StackFrame | null {
   for (let i = 0; i < lines.length; i++) {
     const text = lines[i];
     if (!JS_FRAME.test(text) && !PY_FRAME.test(text)) continue;
-    const frame: StackFrame = { lineNumber: i + 1, text };
+    const frame: StackFrame = { lineNumber: i + 1, text, file: frameFile(text) };
     if (!NON_USER_FRAME.test(text)) return frame;
     firstAny ??= frame;
   }
@@ -329,7 +379,7 @@ export function buildFallbackHints(errorText: string): {
   const patterns: Array<{
     rootCause: string;
     extract: (errorText: string) => string | null;
-    diffTemplate: (value: string) => string;
+    diffTemplate: (value: string, frame: StackFrame | null) => string;
     /**
      * Where the suspect line points. 'header' is line 1 (the error message itself);
      * 'frame' is the first stack frame, falling back to line 1 when there is none.
@@ -361,9 +411,11 @@ export function buildFallbackHints(errorText: string): {
       rootCause: 'Attempting to access property of undefined or null',
       suspect: 'frame',
       extract: extractProperty,
-      diffTemplate: (property) => {
+      diffTemplate: (property, frame) => {
         const access = propertyAccess(property);
-        return buildFileDiff('a/code.js', 'b/code.js', 1, [
+        // The file of the same frame the suspect line points at; code.txt when it names none.
+        const file = frame?.file ?? 'code.txt';
+        return buildFileDiff(`a/${file}`, `b/${file}`, 1, [
           { op: '-', text: `const value = obj${access.plain};` },
           { op: '+', text: `const value = obj${access.optional}; // or check if (obj) first` },
         ]);
@@ -371,14 +423,17 @@ export function buildFallbackHints(errorText: string): {
     },
   ];
 
+  // One frame for both the suspect line and the diff target, so they always agree.
+  const frame = findFirstFrame(errorText);
+
   for (const pattern of patterns) {
     const value = pattern.extract(errorText);
     if (value !== null) {
       return {
         summary: 'The spirits are silent, but the signs point to a common issue.',
         rootCause: pattern.rootCause,
-        diff: pattern.diffTemplate(value),
-        suspectLines: [pattern.suspect === 'frame' ? (findFirstFrameLine(errorText) ?? 1) : 1]
+        diff: pattern.diffTemplate(value, frame),
+        suspectLines: [pattern.suspect === 'frame' ? (frame?.lineNumber ?? 1) : 1]
       };
     }
   }
@@ -523,8 +578,8 @@ export function buildFallbackConsensus(
   
   // Extract filename from error text if possible (simple heuristic)
   let filename = 'code.txt';
-  // The extension must end the name: `x.jsx` stays `x.jsx`, and `x.json` / `x.tsconfig` do not match.
-  const fileMatch = errorText.match(/\b(?:at|in|from)\s+([^\s:]+\.(?:tsx|jsx|ts|js|py|java|cpp|c|go|rs|rb))(?![\w-]|\.\w)/i);
+  // The extension must end the name (see SOURCE_EXTENSIONS / FILE_NAME_END).
+  const fileMatch = errorText.match(new RegExp(`\\b(?:at|in|from)\\s+([^\\s:]+\\.(?:${SOURCE_EXTENSIONS}))${FILE_NAME_END}`, 'i'));
   if (fileMatch) {
     filename = fileMatch[1];
   }

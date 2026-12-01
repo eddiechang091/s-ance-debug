@@ -73,7 +73,7 @@ const FIXTURES: SampleFixture[] = [
   {
     sampleId: 'react-undefined',
     fallback: {
-      head: ['--- a/code.js', '+++ b/code.js', '@@ -1,1 +1,1 @@'],
+      head: ['--- a/src/components/UserList.tsx', '+++ b/src/components/UserList.tsx', '@@ -1,1 +1,1 @@'],
       changedLines: [
         '-const value = obj.map;',
         '+const value = obj?.map; // or check if (obj) first',

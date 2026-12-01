@@ -88,16 +88,16 @@ describe.skipIf(!gitAvailable())('fallback diffs pass `git apply --check`', () =
     expect(result.output).toMatch(/already exists/i);
   });
 
-  it('Cannot read properties hint applies to code.js with the matching line', () => {
+  it('Cannot read properties hint applies to code.txt (no frame, so no file name) with the matching line', () => {
     const { diff } = buildFallbackHints("TypeError: Cannot read properties of undefined (reading 'map')");
-    const result = check(diff, { 'code.js': 'const value = obj.map;\n' });
+    const result = check(diff, { 'code.txt': 'const value = obj.map;\n' });
     expect(result.output).toBe('');
     expect(result.ok).toBe(true);
   });
 
   it('Cannot read property hint with a bracketed name applies', () => {
     const { diff } = buildFallbackHints("Cannot read properties of undefined (reading 'foo-bar')");
-    const result = check(diff, { 'code.js': "const value = obj['foo-bar'];\n" });
+    const result = check(diff, { 'code.txt': "const value = obj['foo-bar'];\n" });
     expect(result.output).toBe('');
     expect(result.ok).toBe(true);
   });
