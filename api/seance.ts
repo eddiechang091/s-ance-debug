@@ -219,15 +219,20 @@ export default async function handler(
       const content = extractContent(synthesisResponse);
       const parsed = JSON.parse(content);
       
-      // Validate the synthesis response structure
+      // Validate the synthesis response structure. The model's hunk counts are often
+      // wrong, so they are repaired first; a diff that is still structurally broken or
+      // count-inconsistent after repair is not shipped (the persona fallback is used).
       if (
         typeof parsed.summary === 'string' &&
         typeof parsed.rootCause === 'string' &&
         typeof parsed.diff === 'string' &&
-        Array.isArray(parsed.suspectLines) &&
-        isValidDiff(parsed.diff)
+        Array.isArray(parsed.suspectLines)
       ) {
-        consensus = parsed;
+        const repairedDiff = repairHunkCounts(parsed.diff);
+        if (!isShippableDiff(repairedDiff)) {
+          throw new Error('Invalid synthesis response structure or diff format');
+        }
+        consensus = { ...parsed, diff: repairedDiff };
       } else {
         throw new Error('Invalid synthesis response structure or diff format');
       }
@@ -242,9 +247,13 @@ export default async function handler(
   // fallback or regex hints), keep only suspect lines that exist in the
   // (possibly truncated) pasted text. N is counted with the same rule the
   // prompts and the Planchette use.
+  // The same single assembly point repairs the diff's hunk counts, so every path
+  // (synthesis, persona fallback, regex hints) ships a diff with counts that match
+  // its body. Repair is idempotent, so an already repaired synthesis diff is unchanged.
   if (consensus) {
     consensus = {
       ...consensus,
+      diff: repairHunkCounts(consensus.diff),
       suspectLines: clampSuspectLines(consensus.suspectLines, countErrorLines(errorText))
     };
   }
@@ -629,6 +638,231 @@ export function isValidDiff(diff: string): boolean {
     }
   }
   return false;
+}
+
+// `@@ -a[,b] +c[,d] @@[ section heading]`. Groups: 1 old start, 2 old count (optional),
+// 3 new start, 4 new count (optional), 5 everything after the closing `@@` (the section
+// heading, kept as is). The first ` @@` after the counts closes the header, so a heading
+// that itself contains `@@` stays in group 5.
+const HUNK_HEADER_PARTS = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/;
+
+/** One diff line with the line break that followed it ('' for an unterminated last line). */
+interface SourceLine {
+  text: string;
+  eol: string;
+}
+
+/** What scanHunks learned about one hunk. Counts exclude the trailing blank lines. */
+interface ScannedHunk {
+  /** Index of the `@@` header in the SourceLine array. */
+  headerIndex: number;
+  header: RegExpExecArray;
+  /** Declared counts; an omitted count means 1. */
+  declaredOld: number;
+  declaredNew: number;
+  /** Actual counts of the body, not counting the trailing run of empty lines. */
+  oldCount: number;
+  newCount: number;
+  /** Length of the run of empty lines at the end of the body. */
+  trailingBlanks: number;
+  /** Body lines other than empty lines (context, `-`, `+`, `\`). */
+  contentLines: number;
+}
+
+/**
+ * Split on the same line breaks as splitDiffLines (CRLF, CR, LF) but keep each line's own
+ * break, so the text can be joined back byte for byte. The empty entry that a trailing
+ * newline leaves at the end is not a line: the previous line keeps its break instead.
+ */
+function splitKeepingEol(diff: string): SourceLine[] {
+  const parts = diff.split(/(\r\n|\r|\n)/);
+  const lines: SourceLine[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    lines.push({ text: parts[i], eol: parts[i + 1] ?? '' });
+  }
+  const last = lines[lines.length - 1];
+  if (last !== undefined && last.text === '' && last.eol === '') lines.pop();
+  return lines;
+}
+
+/**
+ * Read every hunk of a diff and count its body lines. Returns null when a line that
+ * starts a hunk header (`@@ `) is malformed (non-numeric, no closing `@@`), because the
+ * diff cannot then be read reliably.
+ *
+ * Body rules: ' ' is context (old and new), '-' is old only, '+' is new only, '\' counts
+ * for neither, and an empty line is a blank context line (a model often drops the single
+ * leading space). An empty line is not counted when it is part of the run of empty lines
+ * that ends the body: that run is a separator or trailing newline noise, not code.
+ *
+ * A body ends at the next `@@ ` header, at `diff --git `, at a `--- `/`+++ ` file header
+ * pair, at a non-empty line whose first character is not one of ' ', '+', '-', '\'
+ * (prose after the diff, an `index` line), or at the end of the input. A `--- `/`+++ `
+ * pair is a file header when both declared counts are used up (same rule as
+ * classifyDiffLines in DiffView.tsx) or when a hunk header follows it; otherwise it is a
+ * removed line followed by an added line (`--- a comment`, `+++ b`), as in SQL or Lua.
+ */
+function scanHunks(lines: SourceLine[]): ScannedHunk[] | null {
+  const hunks: ScannedHunk[] = [];
+  let current: ScannedHunk | null = null;
+  let oldLeft = 0;
+  let newLeft = 0;
+  let pendingBlanks = 0;
+
+  const finish = (): void => {
+    if (current !== null) current.trailingBlanks = pendingBlanks;
+    current = null;
+    pendingBlanks = 0;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i].text;
+
+    if (text.startsWith('@@ ')) {
+      const match = HUNK_HEADER_PARTS.exec(text);
+      if (match === null) return null;
+      finish();
+      const declaredOld = match[2] === undefined ? 1 : Number(match[2]);
+      const declaredNew = match[4] === undefined ? 1 : Number(match[4]);
+      current = {
+        headerIndex: i,
+        header: match,
+        declaredOld,
+        declaredNew,
+        oldCount: 0,
+        newCount: 0,
+        trailingBlanks: 0,
+        contentLines: 0,
+      };
+      hunks.push(current);
+      oldLeft = declaredOld;
+      newLeft = declaredNew;
+      continue;
+    }
+
+    if (current === null) continue;
+
+    if (text.startsWith('diff --git ')) {
+      finish();
+      continue;
+    }
+    if (text.startsWith('--- ') && lines[i + 1]?.text.startsWith('+++ ')) {
+      const countsUsedUp = oldLeft === 0 && newLeft === 0;
+      if (countsUsedUp || lines[i + 2]?.text.startsWith('@@ ')) {
+        finish();
+        continue;
+      }
+    }
+
+    if (text === '') {
+      pendingBlanks++;
+      oldLeft = Math.max(oldLeft - 1, 0);
+      newLeft = Math.max(newLeft - 1, 0);
+      continue;
+    }
+
+    const op = text[0];
+    if (op !== ' ' && op !== '+' && op !== '-' && op !== '\\') {
+      finish();
+      continue;
+    }
+
+    // A content line: the blank lines before it were inside the body, so they count.
+    current.oldCount += pendingBlanks;
+    current.newCount += pendingBlanks;
+    pendingBlanks = 0;
+    current.contentLines++;
+    if (op === ' ') {
+      current.oldCount++;
+      current.newCount++;
+      oldLeft = Math.max(oldLeft - 1, 0);
+      newLeft = Math.max(newLeft - 1, 0);
+    } else if (op === '-') {
+      current.oldCount++;
+      oldLeft = Math.max(oldLeft - 1, 0);
+    } else if (op === '+') {
+      current.newCount++;
+      newLeft = Math.max(newLeft - 1, 0);
+    }
+  }
+  finish();
+  return hunks;
+}
+
+/**
+ * True when the declared counts equal the body counts. The trailing empty lines of a
+ * body are ambiguous (blank context or separator), so declared counts that include any
+ * number of them are accepted: a diff that git already reads correctly stays untouched.
+ */
+function declaredCountsMatch(hunk: ScannedHunk): boolean {
+  for (let blanks = 0; blanks <= hunk.trailingBlanks; blanks++) {
+    if (hunk.declaredOld === hunk.oldCount + blanks && hunk.declaredNew === hunk.newCount + blanks) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Rewrite the `@@ -a,b +c,d @@` counts of every hunk from the actual body lines. Models
+ * often miscount (a header `-1,6 +1,12` over a body of 5 old and 10 new lines), and
+ * `git apply` rejects such a patch as corrupt.
+ *
+ * Only the counts change. The start numbers, the section heading after the closing `@@`,
+ * the file headers, the other lines, each line's own CRLF/LF break and the presence of a
+ * trailing newline are kept. A side whose count is already right keeps its original text
+ * (an omitted count stays omitted), so a correct diff is returned byte for byte. A hunk
+ * with no body lines is left alone. A diff that cannot be read (no hunk, malformed `@@`
+ * header) is returned unchanged. Never throws; repairing twice gives the same string.
+ */
+export function repairHunkCounts(diff: string): string {
+  if (typeof diff !== 'string') return diff;
+  try {
+    const lines = splitKeepingEol(diff);
+    const hunks = scanHunks(lines);
+    if (hunks === null) return diff;
+
+    let changed = false;
+    for (const hunk of hunks) {
+      if (hunk.contentLines === 0 || declaredCountsMatch(hunk)) continue;
+      const { header } = hunk;
+      const oldPart = hunk.declaredOld === hunk.oldCount ? countPart(header[2]) : `,${hunk.oldCount}`;
+      const newPart = hunk.declaredNew === hunk.newCount ? countPart(header[4]) : `,${hunk.newCount}`;
+      lines[hunk.headerIndex].text = `@@ -${header[1]}${oldPart} +${header[3]}${newPart} @@${header[5]}`;
+      changed = true;
+    }
+    return changed ? lines.map((l) => l.text + l.eol).join('') : diff;
+  } catch {
+    return diff;
+  }
+}
+
+/** The `,n` text of a header count as written, or '' when the count was omitted. */
+function countPart(written: string | undefined): string {
+  return written === undefined ? '' : `,${written}`;
+}
+
+/**
+ * True when every hunk's declared counts match its body (same counting rules as
+ * repairHunkCounts). False when the diff has no hunk or a malformed hunk header.
+ */
+export function hasConsistentHunkCounts(diff: string): boolean {
+  if (typeof diff !== 'string') return false;
+  try {
+    const hunks = scanHunks(splitKeepingEol(diff));
+    return hunks !== null && hunks.length > 0 && hunks.every(declaredCountsMatch);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The gate for a diff about to be shipped: structurally valid (isValidDiff) and every
+ * hunk's counts match its body. isValidDiff itself stays structural so that it keeps
+ * agreeing with the client's isValidUnifiedDiff.
+ */
+export function isShippableDiff(diff: string): boolean {
+  return isValidDiff(diff) && hasConsistentHunkCounts(diff);
 }
 
 /**
