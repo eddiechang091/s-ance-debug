@@ -27,14 +27,14 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [x] 3.3 `DiffView.tsx`: consensus summary + root cause + syntax-highlighted unified diff. (REQ-3)
 - [x] 3.4 Copy-diff (clipboard + "Diff copied — go banish it.") and Download `.patch`. (REQ-5)
 - [x] 3.5 Séance visual theme: dark candlelit palette, serif display type, restrained animation. No jump-scares, no copyrighted assets. (Design)
-- [ ] 3.6 `App.tsx` integration: idle → conjuring → debate → verdict state machine, staged ghost reveal, exact-text Planchette. (REQ-2, REQ-3, REQ-4)
+- [x] 3.6 `App.tsx` integration: idle → conjuring → debate → verdict state machine, staged ghost reveal, exact-text Planchette. (REQ-2, REQ-3, REQ-4)
 
 ## Phase 4 — Hardening
-- [ ] 4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)
-- [ ] 4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)
+- [x] 4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)
+- [x] 4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)
 - [ ] 4.3 Playwright MCP verification pass: paste sample → planchette settles → diff visible → copy works; screenshot each stage. (Design)
-- [ ] 4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)
-- [ ] 4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)
+- [x] 4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)
+- [x] 4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)
 
 ## Phase 5 — Ship (Dec 3–4, submit by Dec 4 6:00 PM Halifax)
 - [ ] 5.1 Production deploy from `main`; smoke-test the public URL in desktop Chrome. (REQ-8)

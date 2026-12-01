@@ -76,6 +76,16 @@
         "executionId": "ecce8d18-0966-4c65-b884-73e91d644115",
         "chatSessionId": "sess_d617a13a-e463-4353-a7b4-cf8be1da8b13",
         "timestamp": 1796056609636
+      },
+      {
+        "executionId": "991b13cd-3bb2-43f5-9219-a6f8755cee90",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796145375171
+      },
+      {
+        "executionId": "991b13cd-3bb2-43f5-9219-a6f8755cee90",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796146071385
       }
     ],
     "2.1 `SeanceInput.tsx`: textarea + \"Begin the Séance\" button, empty-input message, truncation note. (REQ-1)": [
@@ -100,6 +110,16 @@
         "executionId": "c52dae44-d06c-4915-a2b7-524603dcee68",
         "chatSessionId": "sess_88fd5830-8863-4744-814f-79026810115e",
         "timestamp": 1796065607312
+      },
+      {
+        "executionId": "2b1c32ff-b890-44f8-b526-9bf212f8501f",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796144693172
+      },
+      {
+        "executionId": "2b1c32ff-b890-44f8-b526-9bf212f8501f",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796144976227
       }
     ],
     "2.3 `lib/api.ts`: POST client with loading/error states for 429 and network failure. (REQ-7)": [
@@ -182,6 +202,76 @@
         "executionId": "b08d9e0f-f4fe-4b8d-8027-980eb76fc3af",
         "chatSessionId": "sess_f31c883b-d248-467b-8c88-1559d6141b95",
         "timestamp": 1796094129128
+      }
+    ],
+    "4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)": [
+      {
+        "executionId": "d56ed867-51c3-4961-9b60-85a21af5bca1",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796135166710
+      },
+      {
+        "executionId": "d56ed867-51c3-4961-9b60-85a21af5bca1",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796135590131
+      },
+      {
+        "executionId": "12eebaad-1d5a-4e9f-9b9c-5af145e7a8de",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796135826322
+      },
+      {
+        "executionId": "12eebaad-1d5a-4e9f-9b9c-5af145e7a8de",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796136310955
+      }
+    ],
+    "4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)": [
+      {
+        "executionId": "7d7b7c9c-eb88-48e7-bdfa-bc488e691ddf",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796136885191
+      },
+      {
+        "executionId": "7d7b7c9c-eb88-48e7-bdfa-bc488e691ddf",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796137275247
+      }
+    ],
+    "4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)": [
+      {
+        "executionId": "7c0569a0-8751-404f-8eff-c14c44440376",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796137961547
+      },
+      {
+        "executionId": "b061a33b-226e-4966-b44e-447ec8c2cf0d",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796139366172
+      }
+    ],
+    "4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)": [
+      {
+        "executionId": "77525bd2-0c0b-45a6-a5b4-7113c508bbdb",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796139800206
+      },
+      {
+        "executionId": "9ea1c0c3-8a6c-4307-85e5-be9b7e4ef4c0",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796140647663
+      }
+    ],
+    "3.6 `App.tsx` integration: idle → conjuring → debate → verdict state machine, staged ghost reveal, exact-text Planchette. (REQ-2, REQ-3, REQ-4)": [
+      {
+        "executionId": "5c97ed5d-e9f4-4dc3-8fb0-c2a34ac3fee3",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796141412215
+      },
+      {
+        "executionId": "5c97ed5d-e9f4-4dc3-8fb0-c2a34ac3fee3",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796141648024
       }
     ]
   }

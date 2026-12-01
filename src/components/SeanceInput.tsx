@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { samples } from '../lib/samples';
 
 interface SeanceInputProps {
   onSubmit: (errorText: string) => Promise<void>;
@@ -12,10 +13,14 @@ export default function SeanceInput({ onSubmit, isLoading = false }: SeanceInput
 
   const MAX_CHARS = 8000;
 
+  // Keep only the last MAX_CHARS characters (the rule the textarea applies).
+  const clampToLimit = (value: string): string =>
+    value.length > MAX_CHARS ? value.slice(-MAX_CHARS) : value;
+
   const handleInputChange = (value: string): void => {
     if (value.length > MAX_CHARS) {
       // Truncate to last MAX_CHARS
-      const truncated = value.slice(-MAX_CHARS);
+      const truncated = clampToLimit(value);
       setInput(truncated);
       setIsTruncated(true);
     } else {
@@ -33,22 +38,38 @@ export default function SeanceInput({ onSubmit, isLoading = false }: SeanceInput
     }
   };
 
+  // Takes the text explicitly so callers that have just called setInput
+  // (the sample buttons) do not read a stale `input` from the closure.
+  const submitText = useCallback(
+    async (text: string): Promise<void> => {
+      const trimmedInput = text.trim();
+
+      if (!trimmedInput) {
+        setError('The spirits need an error to read.');
+        return;
+      }
+
+      try {
+        await onSubmit(trimmedInput);
+      } catch (err) {
+        // Error handling is delegated to the parent component
+        // but we ensure we don't swallow it
+        throw err;
+      }
+    },
+    [onSubmit],
+  );
+
   const handleSubmit = useCallback(async (): Promise<void> => {
-    const trimmedInput = input.trim();
+    await submitText(input);
+  }, [input, submitText]);
 
-    if (!trimmedInput) {
-      setError('The spirits need an error to read.');
-      return;
-    }
-
-    try {
-      await onSubmit(trimmedInput);
-    } catch (err) {
-      // Error handling is delegated to the parent component
-      // but we ensure we don't swallow it
-      throw err;
-    }
-  }, [input, onSubmit, error]);
+  const handleSampleClick = (sampleError: string): void => {
+    // Fill through the normal state path, then submit exactly what the
+    // textarea will hold after the truncation rule.
+    handleInputChange(sampleError);
+    void submitText(clampToLimit(sampleError));
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
     // Allow Cmd+Enter (Mac) or Ctrl+Enter (Windows/Linux) to submit
@@ -62,6 +83,30 @@ export default function SeanceInput({ onSubmit, isLoading = false }: SeanceInput
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-4">
+      {/* Sample picker: click fills the textarea and starts the seance */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-parchment-400">Try a sample:</span>
+        {samples.map((sample) => (
+          <button
+            key={sample.id}
+            type="button"
+            data-sample-id={sample.id}
+            onClick={() => handleSampleClick(sample.error)}
+            disabled={isLoading}
+            className={`
+              min-h-[44px] px-3 text-xs font-serif tracking-wide
+              bg-crypt-800 text-parchment-200 border border-crypt-600 rounded-lg
+              hover:border-candle-600/70 hover:text-parchment-50
+              transition-colors duration-200
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-candle-400/70
+              disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-crypt-600 disabled:hover:text-parchment-200
+            `}
+          >
+            {sample.name}
+          </button>
+        ))}
+      </div>
+
       <div className="relative">
         <textarea
           value={input}

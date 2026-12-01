@@ -6,6 +6,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { splitErrorLines } from './prompts.js';
 
 type PersonaResponse = {
   diagnosis: string;
@@ -268,73 +269,242 @@ export function clampSuspectLines(suspectLines: unknown, lineCount: number): num
   );
 }
 
+// A JS/Node stack frame: `at` after leading whitespace, then something, and the line
+// carries a location (`:<digit>`), `<anonymous>` or `native`. The location requirement
+// keeps prose such as "at the end of the file" from being read as a frame.
+const JS_FRAME = /^[ \t]*at[ \t]+\S.*(?::\d|<anonymous>|\bnative\b)/;
+
+// A Python frame: `File "<path>", line N`, after leading whitespace.
+const PY_FRAME = /^[ \t]*File[ \t]+"[^"]*",[ \t]*line[ \t]+\d+/;
+
+// Frames that are not the user's code: dependencies, Node internals and Python
+// site-packages. `internal/` must not follow a path character, so a user directory
+// such as `src/internal/db.ts` still counts as user code.
+const NON_USER_FRAME = /node_modules|(?<![\w./\\-])internal[\\/]|(?<!\w)node:|site-packages|dist-packages/;
+
+// Source file extensions the fallback recognises, and the rule that ends a file name:
+// the extension must end the name (`x.jsx` stays `x.jsx`; `x.json`, `x.tsconfig` and
+// `x.ts.map` do not match a shorter extension). Shared by the persona-fix filename
+// heuristic and the stack-frame file lookup.
+const SOURCE_EXTENSIONS = 'tsx|jsx|ts|js|py|java|cpp|c|go|rs|rb';
+const FILE_NAME_END = '(?![\\w-]|\\.\\w)';
+
+// A location string such as `file:///app/src/a.tsx:24:15`, `C:\proj\a.ts:3:1`,
+// `https://host:3000/src/a.js:1:1` or `src/a.py`. The optional prefix (scheme or drive)
+// is dropped; group 1 is the path.
+const FRAME_LOCATION = new RegExp(
+  `^(?:file:\\/\\/(?:\\/(?=[A-Za-z]:))?(?:[A-Za-z]:)?|https?:\\/\\/[^\\/\\s]+\\/|[A-Za-z]:)?([^:()"'\\r\\n]+\\.(?:${SOURCE_EXTENSIONS}))${FILE_NAME_END}`,
+  'i'
+);
+
+/**
+ * Turn a path from a stack frame into a diff target relative to the project root.
+ * Drops the scheme and drive (done by FRAME_LOCATION), converts backslashes to
+ * slashes, drops a leading `/app/` (the usual container workdir), drops the leading
+ * `/`, and drops empty, `.` and `..` segments so the target can never leave the
+ * project. A relative `app/page.tsx` is kept as is. Returns null when nothing usable
+ * remains or the path holds control characters.
+ */
+function normaliseFramePath(path: string): string | null {
+  if (/[\u0000-\u001f\u007f]/.test(path)) return null;
+  const slashed = path.replace(/\\/g, '/').replace(/^\/app\//, '/');
+  const segments = slashed.split('/').filter((s) => s !== '' && s !== '.' && s !== '..');
+  return segments.length > 0 ? segments.join('/') : null;
+}
+
+/** The file named by a stack frame line, as a project-relative path, or null. */
+function frameFile(text: string): string | null {
+  let location: string | undefined;
+  const python = /^[ \t]*File[ \t]+"([^"]*)"/.exec(text);
+  if (python) {
+    location = python[1];
+  } else {
+    // `at fn (location)` or `at location`; the location is the last parenthesised group.
+    const parenthesised = /\(([^()]*)\)[ \t]*$/.exec(text);
+    location = parenthesised ? parenthesised[1] : text.replace(/^[ \t]*at[ \t]+(?:async[ \t]+)?/, '').trim();
+  }
+  const match = FRAME_LOCATION.exec(location);
+  return match ? normaliseFramePath(match[1]) : null;
+}
+
+export interface StackFrame {
+  /** 1-based line of the frame in the pasted text (same numbering as splitErrorLines). */
+  lineNumber: number;
+  /** The frame line as pasted. */
+  text: string;
+  /**
+   * Project-relative path of the file the frame names (for example
+   * `src/components/UserList.tsx`), or null when the frame names no recognised source file.
+   */
+  file: string | null;
+}
+
+/**
+ * Find the frame the fallback hints should point at. Frames are scanned in text order.
+ * The first frame in user code wins; when every frame is a dependency or a runtime
+ * internal, the first frame of any kind is used. Returns null when the text has no
+ * stack frame. Lines are numbered with splitErrorLines, the rule used by the prompts,
+ * the clamp and the Planchette.
+ */
+export function findFirstFrame(errorText: string): StackFrame | null {
+  let firstAny: StackFrame | null = null;
+  const lines = splitErrorLines(errorText);
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i];
+    if (!JS_FRAME.test(text) && !PY_FRAME.test(text)) continue;
+    const frame: StackFrame = { lineNumber: i + 1, text, file: frameFile(text) };
+    if (!NON_USER_FRAME.test(text)) return frame;
+    firstAny ??= frame;
+  }
+  return firstAny;
+}
+
+/** The 1-based line of the frame chosen by findFirstFrame, or null when there is none. */
+export function findFirstFrameLine(errorText: string): number | null {
+  return findFirstFrame(errorText)?.lineNumber ?? null;
+}
+
+const HINT_SUMMARY = 'The spirits are silent, but the signs point to a common issue.';
+
+// Well-known Python imports whose PyPI package has a different name. Keys are the
+// import name exactly as written (case-sensitive). Lookup uses the top-level import
+// (before the first dot); `google.protobuf` is the one dotted entry, because `google`
+// alone belongs to many unrelated packages. A Map, so names such as `constructor`
+// or `__proto__` can never resolve to an inherited object member.
+const PYPI_PACKAGE_BY_IMPORT: ReadonlyMap<string, string> = new Map([
+  ['PIL', 'Pillow'],
+  ['cv2', 'opencv-python'],
+  ['yaml', 'PyYAML'],
+  ['sklearn', 'scikit-learn'],
+  ['bs4', 'beautifulsoup4'],
+  ['dotenv', 'python-dotenv'],
+  ['dateutil', 'python-dateutil'],
+  ['jwt', 'PyJWT'],
+  ['serial', 'pyserial'],
+  ['OpenSSL', 'pyOpenSSL'],
+  ['Crypto', 'pycryptodome'],
+  ['attr', 'attrs'],
+  ['magic', 'python-magic'],
+  ['MySQLdb', 'mysqlclient'],
+  ['psycopg2', 'psycopg2-binary'],
+  ['git', 'GitPython'],
+  ['usb', 'pyusb'],
+  ['zmq', 'pyzmq'],
+  ['skimage', 'scikit-image'],
+  ['google.protobuf', 'protobuf'],
+]);
+
+/**
+ * The PyPI package to list for a Python import. `mapped` is false when the import is not
+ * in the known-mismatch map: the import name is then used as is, as a guess the user
+ * must confirm.
+ */
+export function pypiPackageFor(importName: string): { packageName: string; mapped: boolean } {
+  const [top, second] = importName.split('.');
+  const packageName =
+    (second === undefined ? undefined : PYPI_PACKAGE_BY_IMPORT.get(`${top}.${second}`)) ??
+    PYPI_PACKAGE_BY_IMPORT.get(top);
+  return packageName === undefined ? { packageName: importName, mapped: false } : { packageName, mapped: true };
+}
+
+// The quoted module name. It ends up as a line of requirements.txt and in the summary,
+// so it is restricted to [A-Za-z0-9_.-] and must start with a letter, digit or underscore
+// (a leading `-` would be read by pip as an option). Anything else (whitespace, newline,
+// `;`, `+++`, quotes) does not match, so the hint does not apply.
+const MODULE_NAME = /ModuleNotFoundError[:\s]+.*?['"]([A-Za-z0-9_][A-Za-z0-9_.-]*)['"]/i;
+
+function extractModuleName(errorText: string): string | null {
+  return MODULE_NAME.exec(errorText)?.[1] ?? null;
+}
+
 /**
  * Build fallback hints using regex patterns when all personas fail.
  * Detects common errors and provides actionable advice.
  */
-function buildFallbackHints(errorText: string): {
+export function buildFallbackHints(errorText: string): {
   summary: string;
   rootCause: string;
   diff: string;
   suspectLines: number[];
 } {
-  // Regex patterns for common errors
-  const patterns = [
+  // Each pattern resolves its value once; a null result means "does not apply",
+  // so the next pattern (and finally the generic hint) is tried.
+  const patterns: Array<{
+    rootCause: string;
+    extract: (errorText: string) => string | null;
+    diffTemplate: (value: string, frame: StackFrame | null) => string;
+    /** Optional sentence appended to the summary. */
+    summaryNote?: (value: string) => string;
+    /**
+     * Where the suspect line points. 'header' is line 1 (the error message itself);
+     * 'frame' is the first stack frame, falling back to line 1 when there is none.
+     */
+    suspect: 'header' | 'frame';
+  }> = [
     {
-      regex: /EADDRINUSE[:\s]+(?:.*?[:\[])?(\d{2,5})/i,
       rootCause: 'Port already in use',
-      fix: (match: RegExpMatchArray) => {
-        const port = match[1];
-        return `Check if another process is using port ${port}. Try: lsof -i :${port} or netstat -ano | findstr ${port}`;
-      },
-      diffTemplate: (port: string) => 
-`--- a/server.js
-+++ b/server.js
-@@ -1,3 +1,4 @@
-+// FIX: Kill the process on port ${port}, or change to a different port
- const PORT = process.env.PORT || ${port};
- app.listen(PORT);`
+      // The diagnosis is a port conflict, not a frame in user code (the frames of an
+      // EADDRINUSE trace are Node internals), so the error header is the suspect.
+      suspect: 'header',
+      extract: extractPort,
+      diffTemplate: (port) =>
+        buildFileDiff('a/server.js', 'b/server.js', 1, [
+          { op: '+', text: `// FIX: Kill the process on port ${port}, or change to a different port` },
+          { op: ' ', text: `const PORT = process.env.PORT || ${port};` },
+          { op: ' ', text: 'app.listen(PORT);' },
+        ]),
     },
     {
-      regex: /ModuleNotFoundError[:\s]+.*?['"]([^'"]+)['"]/i,
       rootCause: 'Python module not found',
-      fix: (match: RegExpMatchArray) => {
-        const module = match[1];
-        return `Install the missing module: pip install ${module}`;
+      suspect: 'frame',
+      extract: extractModuleName,
+      // Pure addition to a new file: the old side is empty, so `-0,0`.
+      diffTemplate: (module) => {
+        const { packageName, mapped } = pypiPackageFor(module);
+        const lines: DiffLine[] = [];
+        // pip ignores `#` lines. An unmapped import is a guess, so the diff says so.
+        if (!mapped) {
+          lines.push({ op: '+', text: `# NOTE: confirm the PyPI package name for the import '${module}'` });
+        }
+        lines.push({ op: '+', text: packageName });
+        return buildFileDiff('/dev/null', 'b/requirements.txt', 1, lines);
       },
-      diffTemplate: (module: string) =>
-`--- a/requirements.txt
-+++ b/requirements.txt
-@@ -1,0 +1,1 @@
-+${module}`
+      summaryNote: (module) => {
+        const { packageName, mapped } = pypiPackageFor(module);
+        return mapped
+          ? `The import '${module}' is installed by the PyPI package '${packageName}', so '${packageName}' is added to requirements.txt.`
+          : `The PyPI package name may differ from the import name '${module}'. Confirm the package name before installing it.`;
+      },
     },
     {
-      regex: /Cannot read propert(?:y|ies) (?:of |['"])?(?:undefined|null)?(?: \(reading ['"](\w+)['"]\))?/i,
       rootCause: 'Attempting to access property of undefined or null',
-      fix: (match: RegExpMatchArray) => {
-        const property = match[1] || 'property';
-        return `Add null check before accessing property '${property}'. Use optional chaining (?.) or validate the object exists.`;
+      suspect: 'frame',
+      extract: extractProperty,
+      diffTemplate: (property, frame) => {
+        const access = propertyAccess(property);
+        // The file of the same frame the suspect line points at; code.txt when it names none.
+        const file = frame?.file ?? 'code.txt';
+        return buildFileDiff(`a/${file}`, `b/${file}`, 1, [
+          { op: '-', text: `const value = obj${access.plain};` },
+          { op: '+', text: `const value = obj${access.optional}; // or check if (obj) first` },
+        ]);
       },
-      diffTemplate: (property: string) =>
-`--- a/code.js
-+++ b/code.js
-@@ -1,2 +1,2 @@
--const value = obj.${property};
-+const value = obj?.${property}; // or check if (obj) first`
     },
   ];
 
-  // Try each pattern
+  // One frame for both the suspect line and the diff target, so they always agree.
+  const frame = findFirstFrame(errorText);
+
   for (const pattern of patterns) {
-    const match = errorText.match(pattern.regex);
-    if (match) {
-      const diff = pattern.diffTemplate(match[1]);
-      
+    const value = pattern.extract(errorText);
+    if (value !== null) {
       return {
-        summary: 'The spirits are silent, but the signs point to a common issue.',
+        summary: pattern.summaryNote
+          ? `${HINT_SUMMARY} ${pattern.summaryNote(value)}`
+          : HINT_SUMMARY,
         rootCause: pattern.rootCause,
-        diff,
-        suspectLines: [1] // Generic line since we can't reliably extract from all errors
+        diff: pattern.diffTemplate(value, frame),
+        suspectLines: [pattern.suspect === 'frame' ? (frame?.lineNumber ?? 1) : 1]
       };
     }
   }
@@ -343,32 +513,129 @@ function buildFallbackHints(errorText: string): {
   return {
     summary: 'The spirits are silent. Check the first frame of your stack trace for clues.',
     rootCause: 'Unable to determine root cause without spirit guidance',
-    diff: `--- a/code.txt
-+++ b/code.txt
-@@ -1,1 +1,2 @@
- // Review the first line of your stack trace
-+// Consider: null checks, missing imports, type mismatches, or environment issues`,
+    diff: buildFileDiff('a/code.txt', 'b/code.txt', 1, [
+      { op: ' ', text: '// Review the first line of your stack trace' },
+      { op: '+', text: '// Consider: null checks, missing imports, type mismatches, or environment issues' },
+    ]),
     suspectLines: [1]
   };
 }
 
+type DiffLine = { op: ' ' | '+' | '-'; text: string };
+
 /**
- * Validate that a diff string has proper unified diff format.
- * Must contain ---, +++, and at least one @@ hunk marker.
+ * Build `--- old`/`+++ new` headers plus one hunk whose `@@ -a,b +c,d @@` counts
+ * are computed from the actual lines: b = context + removed, d = context + added.
+ * `start` is the 1-based first line of the hunk. When a side has no lines (a pure
+ * addition into a new file) its start is 0, the unified-diff form `-0,0 +1,N`.
  */
-function isValidDiff(diff: string): boolean {
-  return (
-    diff.includes('---') &&
-    diff.includes('+++') &&
-    diff.includes('@@')
-  );
+function buildFileDiff(oldPath: string, newPath: string, start: number, lines: DiffLine[]): string {
+  const oldCount = lines.filter((l) => l.op !== '+').length;
+  const newCount = lines.filter((l) => l.op !== '-').length;
+  const oldStart = oldCount === 0 ? Math.max(start - 1, 0) : start;
+  const newStart = newCount === 0 ? Math.max(start - 1, 0) : start;
+  return [
+    `--- ${oldPath}`,
+    `+++ ${newPath}`,
+    `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`,
+    ...lines.map((l) => `${l.op}${l.text}`),
+  ].join('\n');
+}
+
+const MAX_PORT = 65535;
+
+// A port directly after the EADDRINUSE token, e.g. `EADDRINUSE 3000`.
+const PORT_AFTER_TOKEN = /^[: \t]*(\d+)(?![\w.:])/;
+
+// A port in an address (`:::3000`, `[::]:8080`, `127.0.0.1:5000`, `localhost:3000`),
+// after `-i :`, or labelled (`port: 3000`). File locations such as `net.js:1314:16`
+// are not matched: the colon must not follow a word character or a dot, and the
+// digits must not be followed by another colon.
+const PORT_CANDIDATE =
+  /(?<![\w.])(?:(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]*\]|localhost|\*)?:+|port[ \t]*[:=]?[ \t]*)(\d+)(?![\d:])/gi;
+
+/**
+ * Find the port in an EADDRINUSE error. The port may be on a later line than the
+ * EADDRINUSE token. Candidates are read in text order; the full digit run is taken
+ * (never truncated) and a candidate outside 1..65535 is skipped in favour of the
+ * next one. Returns null when the text has no EADDRINUSE or no valid port.
+ */
+function extractPort(errorText: string): string | null {
+  const token = /EADDRINUSE/i.exec(errorText);
+  if (!token) return null;
+  const rest = errorText.slice(token.index + token[0].length);
+
+  const candidates: string[] = [];
+  const bare = PORT_AFTER_TOKEN.exec(rest);
+  if (bare) candidates.push(bare[1]);
+  for (const m of rest.matchAll(PORT_CANDIDATE)) candidates.push(m[1]);
+
+  for (const digits of candidates) {
+    const port = Number(digits);
+    if (port >= 1 && port <= MAX_PORT) return String(port);
+  }
+  return null;
+}
+
+/**
+ * Resolve the property named by a "Cannot read propert(y|ies)" error, once.
+ * Handles `Cannot read properties of undefined (reading 'x')` and the older
+ * `Cannot read property 'x' of null`. Returns 'property' when the message does
+ * not name one, and null when the text is not this error.
+ */
+function extractProperty(errorText: string): string | null {
+  const start = errorText.search(/Cannot read propert(?:y|ies)/i);
+  if (start === -1) return null;
+  const line = errorText.slice(start).split(/\r\n|\r|\n/, 1)[0];
+  const singular = /^Cannot read property\s+['"]([^'"]+)['"]/i.exec(line);
+  const plural = /\(reading ['"]([^'"]+)['"]\)/i.exec(line);
+  return singular?.[1] ?? plural?.[1] ?? 'property';
+}
+
+/** Dot access for plain identifiers, bracket access otherwise (`a-b` is not valid after a dot). */
+function propertyAccess(property: string): { plain: string; optional: string } {
+  if (/^[A-Za-z_$][\w$]*$/.test(property)) {
+    return { plain: `.${property}`, optional: `?.${property}` };
+  }
+  const quoted = `'${property.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  return { plain: `[${quoted}]`, optional: `?.[${quoted}]` };
+}
+
+const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
+
+function splitDiffLines(diff: string): string[] {
+  const lines = diff.split(/\r\n|\r|\n/);
+  // A trailing newline produces one empty trailing entry that is not a diff line.
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+/**
+ * Validate that a diff string has proper unified diff format: a `--- ` header
+ * immediately followed by a `+++ ` header, and a well-formed `@@ -a,b +c,d @@`
+ * hunk header after them.
+ *
+ * This MUST stay in step with `isValidUnifiedDiff` in src/components/DiffView.tsx
+ * (the UI refuses to render a diff this function would accept otherwise). The logic
+ * is duplicated because api/ is a Vercel function bundle and must not import from
+ * the Vite src/ tree; api/seance.diff.test.ts runs one corpus through both.
+ */
+export function isValidDiff(diff: string): boolean {
+  if (typeof diff !== 'string' || diff.trim() === '') return false;
+  const lines = splitDiffLines(diff);
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (lines[i].startsWith('--- ') && lines[i + 1].startsWith('+++ ')) {
+      return lines.slice(i + 2).some((l) => HUNK_HEADER.test(l));
+    }
+  }
+  return false;
 }
 
 /**
  * Build a fallback consensus from the best persona fix.
  * Uses the first successful persona's output.
  */
-function buildFallbackConsensus(
+export function buildFallbackConsensus(
   successfulPersonas: Array<{ name: string; response: PersonaResponse }>,
   errorText: string
 ): {
@@ -382,7 +649,8 @@ function buildFallbackConsensus(
   
   // Extract filename from error text if possible (simple heuristic)
   let filename = 'code.txt';
-  const fileMatch = errorText.match(/(?:at|in|from)\s+([^\s:]+\.(?:ts|js|tsx|jsx|py|java|cpp|c|go|rs|rb))/i);
+  // The extension must end the name (see SOURCE_EXTENSIONS / FILE_NAME_END).
+  const fileMatch = errorText.match(new RegExp(`\\b(?:at|in|from)\\s+([^\\s:]+\\.(?:${SOURCE_EXTENSIONS}))${FILE_NAME_END}`, 'i'));
   if (fileMatch) {
     filename = fileMatch[1];
   }
@@ -402,13 +670,19 @@ function buildFallbackConsensus(
  * Build a minimal unified diff hunk from a fix description.
  * This is a fallback when synthesis doesn't produce a proper diff.
  */
-function buildDiffHunk(filename: string, fix: string, suspectLine: number): string {
-  // Create a simple diff showing the fix as a comment/note
-  const lineNum = suspectLine || 1;
-  
-  return `--- a/${filename}
-+++ b/${filename}
-@@ -${lineNum},1 +${lineNum},2 @@
- // Existing code
-+// FIX: ${fix}`;
+export function buildDiffHunk(filename: string, fix: string, suspectLine: number): string {
+  // Hunk starts must be positive integers; the model can return anything.
+  const lineNum = Number.isInteger(suspectLine) && suspectLine >= 1 ? suspectLine : 1;
+
+  // One comment line per line of the fix, so a multi-line fix stays inside the hunk.
+  const fixLines = fix.trim().split(/\r\n|\r|\n/);
+  const added: DiffLine[] = fixLines.map((text, i) => ({
+    op: '+',
+    text: (i === 0 ? `// FIX: ${text}` : `// ${text}`).trimEnd(),
+  }));
+
+  return buildFileDiff(`a/${filename}`, `b/${filename}`, lineNum, [
+    { op: ' ', text: '// Existing code' },
+    ...added,
+  ]);
 }
