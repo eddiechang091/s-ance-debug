@@ -71,36 +71,36 @@ export default function SeanceInput({ onSubmit, isLoading = false }: SeanceInput
           disabled={isLoading}
           className={`
             w-full h-48 p-4 font-mono text-sm
-            bg-purple-950/40 border-2 border-purple-700/50
-            rounded-lg text-purple-50 placeholder-purple-400/50
-            focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500/50
+            bg-crypt-900 border-2 border-crypt-600
+            rounded-lg text-parchment-100 placeholder-parchment-400
+            focus:outline-none focus:border-candle-500 focus:ring-1 focus:ring-candle-500/50
             disabled:opacity-50 disabled:cursor-not-allowed
             transition-colors duration-200
             resize-none
           `}
         />
-        <div className="absolute bottom-3 right-3 text-xs text-purple-400/60">
+        <div className="absolute bottom-3 right-3 text-xs text-parchment-400">
           {charCount} / {MAX_CHARS}
         </div>
       </div>
 
       {/* Truncation note */}
       {isTruncated && (
-        <div className="text-xs text-amber-400/70 bg-amber-950/30 border border-amber-700/30 rounded px-3 py-2">
+        <div className="text-xs text-candle-300 bg-candle-700/15 border border-candle-700/40 rounded px-3 py-2">
           ✦ The spirits trimmed your message to the last {MAX_CHARS} characters.
         </div>
       )}
 
       {/* Error message */}
       {error && (
-        <div className="text-sm text-rose-400/80 bg-rose-950/30 border border-rose-700/30 rounded px-3 py-2">
+        <div className="text-sm text-rose-200 bg-rose-950/40 border border-rose-700/40 rounded px-3 py-2">
           ✦ {error}
         </div>
       )}
 
       {/* Character count warning */}
       {isNearLimit && !isTruncated && (
-        <div className="text-xs text-purple-300/60">
+        <div className="text-xs text-parchment-300">
           ✦ Approaching the spirits' limit ({MAX_CHARS} characters).
         </div>
       )}
@@ -114,16 +114,16 @@ export default function SeanceInput({ onSubmit, isLoading = false }: SeanceInput
           rounded-lg transition-all duration-300
           ${
             !input.trim() || isLoading
-              ? 'bg-purple-900/40 text-purple-300/50 cursor-not-allowed border-purple-700/30'
-              : 'bg-purple-700/60 hover:bg-purple-600/70 text-purple-50 border-purple-500/50 hover:border-purple-400/70 active:scale-98'
+              ? 'bg-crypt-800 text-parchment-400 cursor-not-allowed border-crypt-600'
+              : 'candle-halo bg-candle-700/40 hover:bg-candle-600/50 text-parchment-50 border-candle-600/70 hover:border-candle-400/80'
           }
           border-2
-          focus:outline-none focus:ring-2 focus:ring-purple-500/50
+          focus:outline-none focus-visible:ring-2 focus-visible:ring-candle-400/70
         `}
       >
         {isLoading ? (
           <span className="flex items-center justify-center space-x-2">
-            <span className="inline-block w-4 h-4 border-2 border-purple-300/50 border-t-purple-50 rounded-full animate-spin" />
+            <span className="inline-block w-4 h-4 border-2 border-candle-300/40 border-t-candle-200 rounded-full motion-safe:animate-spin" />
             <span>The séance awakens...</span>
           </span>
         ) : (
@@ -131,8 +131,8 @@ export default function SeanceInput({ onSubmit, isLoading = false }: SeanceInput
         )}
       </button>
 
-      <p className="text-xs text-purple-300/50 text-center pt-2">
-        or press <code className="bg-purple-900/50 px-1 py-0.5 rounded">Ctrl+Enter</code> to begin
+      <p className="text-xs text-parchment-400 text-center pt-2">
+        or press <code className="bg-crypt-700 text-parchment-200 px-1 py-0.5 rounded">Ctrl+Enter</code> to begin
       </p>
     </div>
   );
