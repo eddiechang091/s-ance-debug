@@ -205,6 +205,18 @@
         "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
         "timestamp": 1796136310955
       }
+    ],
+    "4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)": [
+      {
+        "executionId": "7d7b7c9c-eb88-48e7-bdfa-bc488e691ddf",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796136885191
+      },
+      {
+        "executionId": "7d7b7c9c-eb88-48e7-bdfa-bc488e691ddf",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796137275247
+      }
     ]
   }
 }
