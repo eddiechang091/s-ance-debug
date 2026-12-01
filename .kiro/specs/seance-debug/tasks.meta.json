@@ -217,6 +217,18 @@
         "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
         "timestamp": 1796137275247
       }
+    ],
+    "4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)": [
+      {
+        "executionId": "7c0569a0-8751-404f-8eff-c14c44440376",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796137961547
+      },
+      {
+        "executionId": "b061a33b-226e-4966-b44e-447ec8c2cf0d",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796139366172
+      }
     ]
   }
 }
