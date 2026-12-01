@@ -20,8 +20,8 @@ figures appear below, and none are estimated. The "4,000 Kiro credits" in `tasks
 | Spec | `requirements.md` (REQ-1 to REQ-8), `design.md`, `tasks.md` (29 numbered tasks in phases 0 to 5) |
 | Tasks checked in `tasks.md` (as committed with this file, including 5.3, which is this write-up) | 22 of 29 |
 | Execution records in `tasks.meta.json` as of commit `d771403` (the file keeps gaining entries, so a later checkout has more) | 49 entries, 19 tasks, 27 distinct execution IDs, 15 distinct chat session IDs |
-| Commits (all branches) | 86 |
-| Merged pull requests | 8 |
+| Commits reachable from commit `d771403` | 86 |
+| Merged pull requests as of commit `d771403` | 8 |
 | Tests | 542 passing in 20 files (`npm run test`, run when this was written) |
 
 ## What Kiro was used for
@@ -64,10 +64,11 @@ history also cannot tell which commits Kiro produced and which the author wrote 
 - `structure.md`: the file layout, naming rules and "keep the API surface to one endpoint".
 
 **Hook (`.kiro/hooks/on-save-typecheck.json`).** A `PostFileSave` hook matching `.ts` and
-`.tsx` files. It runs `npx tsc --noEmit && npx vitest run --related {{filePath}}` with a
+`.tsx` files. It runs `npx tsc -b && npx vitest run --related {{filePath}}` with a
 120 second timeout. Its own description notes that it fires on edits made by the agent, not
-on manual saves in the editor. The file has not changed since the initial commit. See the
-typecheck item below for a limitation of its first half.
+on manual saves in the editor. The hook ran `tsc --noEmit` from the initial commit until it
+was changed to `tsc -b` in the commit that follows `c326f13` on this branch, so its
+type-check half now checks the three referenced projects, like `npm run typecheck`.
 
 **MCP (`.kiro/settings/mcp.json`).** Playwright MCP, started with
 `npx @playwright/mcp@latest --headless --browser chromium`. Local Playwright artifacts exist
@@ -110,8 +111,9 @@ Corroborated by git history.
 
 So at `66db631`, `npm run typecheck` passed on code that `npm run build` rejected, and the
 `tech.md` rule "typecheck must pass before any task is marked done" could not catch anything
-until `ab9143c`. The hook command still contains `tsc --noEmit`; running it on the
-current tree also lists no files, so only the Vitest half of the hook does real work.
+until `ab9143c`. Until the hook fix on this branch, the hook command contained
+`tsc --noEmit`, which lists no files on this tree, so only its Vitest half did real work. The
+hook now runs `tsc -b`.
 
 ### 3. UTF-8 byte order marks
 
@@ -163,8 +165,9 @@ All visible in the git log.
 ## What I would do differently
 
 - Prove a verification script can fail before trusting it: add one deliberate type error and
-  check that `npm run typecheck` goes red. The hook command should also move from
-  `tsc --noEmit` to `tsc -b`.
+  check that `npm run typecheck` goes red. The hook command was fixed on this branch (it now
+  runs `npx tsc -b`), and the lesson stands. Afterwards, with one deliberate type error in a
+  scratch file, `npx tsc -b` exited 1 with TS2322, and exited 0 once the file was deleted.
 - Run the full test script independently after every task, and treat the agent's summary as
   a claim to check.
 - Check for BOMs automatically (a hook or a CI step) instead of relying on a steering note.
@@ -179,8 +182,8 @@ All visible in the git log.
 | 29 tasks, 22 checked | `.kiro/specs/seance-debug/tasks.md` as committed with this file: the count is of `- [x]` lines (22), against 29 numbered task lines. Task 5.3 is this write-up and is one of the 22. |
 | 49 entries, 19 tasks, 27 execution IDs, 15 session IDs, timestamps 2026-11-30 15:43 to 2026-12-01 18:21 UTC | `git show HEAD:.kiro/specs/seance-debug/tasks.meta.json` at commit `d771403`, parsed with `ConvertFrom-Json` in a PowerShell script (counting `executionHistory` entries, tasks with at least one entry, and distinct `executionId` and `chatSessionId` values); epoch milliseconds converted to UTC. The file keeps gaining entries as tasks are run, so a later checkout has more. |
 | REQ-1 to REQ-8 | `requirements.md` headings |
-| 86 commits | `git rev-list --count --all` |
-| 8 merged PRs | merge commits whose subject starts with "Merge pull request" (`git log --all --merges`) |
+| 86 commits as of `d771403` | `git rev-list --count d771403` |
+| 8 merged PRs as of `d771403` | merge commits whose subject starts with "Merge pull request" (`git log d771403 --merges --format=%s`) |
 | 10 direct commits on `main`, 2 initial commits | `git log main --first-parent --no-merges` |
 | 542 tests in 20 files | `npm run test -- --reporter=verbose` (exit 0, "Test Files 20 passed", "Tests 542 passed") |
 | `typecheck` history | `git log --follow -p -- package.json`, `git show` for `0e68ca5`, `85a95ed`, `ab9143c`, and a temporary worktree at `66db631` running `tsc --noEmit --listFiles` and `tsc -b` |
