@@ -183,6 +183,28 @@
         "chatSessionId": "sess_f31c883b-d248-467b-8c88-1559d6141b95",
         "timestamp": 1796094129128
       }
+    ],
+    "4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)": [
+      {
+        "executionId": "d56ed867-51c3-4961-9b60-85a21af5bca1",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796135166710
+      },
+      {
+        "executionId": "d56ed867-51c3-4961-9b60-85a21af5bca1",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796135590131
+      },
+      {
+        "executionId": "12eebaad-1d5a-4e9f-9b9c-5af145e7a8de",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796135826322
+      },
+      {
+        "executionId": "12eebaad-1d5a-4e9f-9b9c-5af145e7a8de",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796136310955
+      }
     ]
   }
 }

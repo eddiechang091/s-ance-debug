@@ -30,7 +30,7 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [ ] 3.6 `App.tsx` integration: idle → conjuring → debate → verdict state machine, staged ghost reveal, exact-text Planchette. (REQ-2, REQ-3, REQ-4)
 
 ## Phase 4 — Hardening
-- [ ] 4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)
+- [x] 4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)
 - [ ] 4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)
 - [ ] 4.3 Playwright MCP verification pass: paste sample → planchette settles → diff visible → copy works; screenshot each stage. (Design)
 - [ ] 4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)
