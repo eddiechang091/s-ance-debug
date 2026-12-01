@@ -123,6 +123,42 @@
         "chatSessionId": "sess_df683d79-8665-483b-a5db-eb8dd3494e7b",
         "timestamp": 1796069193458
       }
+    ],
+    "3.1 `GhostPanel.tsx`: three ghost cards (Sysadmin / Compiler / Duck) rendering progressively as persona results arrive; silent ghosts labelled. (REQ-2)": [
+      {
+        "executionId": "507b9658-25f8-418f-86c6-8a15c135d9c0",
+        "chatSessionId": "sess_699ee3f6-dd6a-489a-8ad0-7310f2e27ef6",
+        "timestamp": 1796070522059
+      },
+      {
+        "executionId": "507b9658-25f8-418f-86c6-8a15c135d9c0",
+        "chatSessionId": "sess_699ee3f6-dd6a-489a-8ad0-7310f2e27ef6",
+        "timestamp": 1796070580472
+      }
+    ],
+    "3.2 `Planchette.tsx`: ouija planchette over the pasted error, CSS transform to `suspectLines[0]` within 3s, line highlight, no layout shift after settling. (REQ-4)": [
+      {
+        "executionId": "4a37e139-f793-4256-be60-45e0552ec94d",
+        "chatSessionId": "sess_eaea8a09-5ec7-43b9-acaf-380620c75e10",
+        "timestamp": 1796070742467
+      },
+      {
+        "executionId": "4a37e139-f793-4256-be60-45e0552ec94d",
+        "chatSessionId": "sess_eaea8a09-5ec7-43b9-acaf-380620c75e10",
+        "timestamp": 1796070935509
+      }
+    ],
+    "3.3 `DiffView.tsx`: consensus summary + root cause + syntax-highlighted unified diff. (REQ-3)": [
+      {
+        "executionId": "48dbe817-17be-445f-8b01-ca5f4f5326c8",
+        "chatSessionId": "sess_92ecfdef-a1e7-489d-a655-e6913ae8a652",
+        "timestamp": 1796071133094
+      },
+      {
+        "executionId": "48dbe817-17be-445f-8b01-ca5f4f5326c8",
+        "chatSessionId": "sess_92ecfdef-a1e7-489d-a655-e6913ae8a652",
+        "timestamp": 1796072675564
+      }
     ]
   }
 }

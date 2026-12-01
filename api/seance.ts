@@ -136,7 +136,8 @@ export default async function handler(
   const { 
     buildOldSysadminPrompt, 
     buildCompilerPrompt, 
-    buildRubberDuckPrompt
+    buildRubberDuckPrompt,
+    countErrorLines
   } = await import('./prompts.js');
   const { callOtari, extractContent } = await import('./otari.js');
   
@@ -236,11 +237,35 @@ export default async function handler(
     }
   }
 
+  // Deterministic clamp: whatever produced the consensus (synthesis, persona
+  // fallback or regex hints), keep only suspect lines that exist in the
+  // (possibly truncated) pasted text. N is counted with the same rule the
+  // prompts and the Planchette use.
+  if (consensus) {
+    consensus = {
+      ...consensus,
+      suspectLines: clampSuspectLines(consensus.suspectLines, countErrorLines(errorText))
+    };
+  }
+
   // Return persona results and consensus
   res.status(200).json({
     personas: personaResults,
     consensus
   });
+}
+
+/**
+ * Keep only valid 1-based line numbers: integers within 1..lineCount.
+ * Anything else (out of range, non-integer, non-number) is dropped.
+ * Order is preserved. Never throws; a non-array input yields [].
+ */
+export function clampSuspectLines(suspectLines: unknown, lineCount: number): number[] {
+  if (!Array.isArray(suspectLines)) return [];
+  return suspectLines.filter(
+    (n): n is number =>
+      typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= lineCount
+  );
 }
 
 /**
