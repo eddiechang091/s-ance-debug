@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SeanceInput from './SeanceInput';
 import { samples } from '../lib/samples';
@@ -85,17 +85,42 @@ describe('SeanceInput sample picker', () => {
     expect(getTextarea().value).toBe('');
   });
 
-  it('does not auto-submit on fill; Begin then submits the trimmed sample text once', async () => {
+  it.each(samples.map((s) => [s.name, s] as const))(
+    'clicking the "%s" sample fills the textarea and submits the trimmed text once, like Begin',
+    async (_name, sample) => {
+      const user = userEvent.setup();
+      const onSubmit = makeOnSubmit();
+      render(<SeanceInput onSubmit={onSubmit} />);
+
+      await user.click(getSampleButton(sample.name));
+
+      expect(getTextarea().value).toBe(sample.error);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit).toHaveBeenCalledWith(sample.error.trim());
+    },
+  );
+
+  it('does not submit a second time after the click settles, and Begin is not needed', async () => {
     const user = userEvent.setup();
     const onSubmit = makeOnSubmit();
     render(<SeanceInput onSubmit={onSubmit} />);
-    const sample = samples[0];
 
-    await user.click(getSampleButton(sample.name));
-    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(getSampleButton(samples[0].name));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    await user.click(screen.getByRole('button', { name: BEGIN }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit).toHaveBeenCalledWith(sample.error.trim());
+  });
+
+  it('does not call onSubmit when sample buttons are clicked while loading', async () => {
+    const user = userEvent.setup();
+    const onSubmit = makeOnSubmit();
+    render(<SeanceInput onSubmit={onSubmit} isLoading={true} />);
+
+    for (const sample of samples) {
+      await user.click(getSampleButton(sample.name));
+    }
+
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
