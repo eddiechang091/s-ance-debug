@@ -26,8 +26,8 @@ const GHOSTS: readonly GhostDef[] = [
     title: 'The Old Sysadmin',
     epithet: 'Distrusts the environment first',
     glyph: '☎',
-    border: 'border-amber-700/40',
-    accent: 'text-amber-300/90',
+    border: 'border-candle-700/50',
+    accent: 'text-candle-300',
   },
   {
     name: 'Compiler',
@@ -35,7 +35,7 @@ const GHOSTS: readonly GhostDef[] = [
     epithet: 'Literal, pedantic, unsympathetic',
     glyph: '⌘',
     border: 'border-sky-700/40',
-    accent: 'text-sky-300/90',
+    accent: 'text-sky-300',
   },
   {
     name: 'Rubber Duck',
@@ -43,7 +43,7 @@ const GHOSTS: readonly GhostDef[] = [
     epithet: 'Asks the naive questions',
     glyph: '❦',
     border: 'border-emerald-700/40',
-    accent: 'text-emerald-300/90',
+    accent: 'text-emerald-300',
   },
 ];
 
@@ -81,44 +81,44 @@ function GhostCard({ def, state }: { def: GhostDef; state: GhostState }) {
       data-ghost={def.name}
       data-state={state.kind}
       className={`
-        flex flex-col rounded-lg border bg-purple-950/40 p-4 text-left
+        flex flex-col rounded-lg border bg-crypt-900 p-4 text-left
         transition-opacity duration-700
         ${def.border}
-        ${state.kind === 'speaking' ? 'opacity-100' : 'opacity-70'}
+        ${state.kind === 'speaking' ? 'opacity-100' : 'opacity-85'}
       `}
     >
       <header className="mb-3 flex items-center gap-3">
         <span
           aria-hidden="true"
           className={`text-2xl ${def.accent} ${
-            state.kind === 'conjuring' ? 'motion-safe:animate-pulse' : ''
+            state.kind === 'conjuring' ? 'spirit-breathe' : ''
           }`}
         >
           {def.glyph}
         </span>
         <div>
           <h3 className={`font-serif text-lg leading-tight ${def.accent}`}>{def.title}</h3>
-          <p className="text-xs text-purple-300/60">{def.epithet}</p>
+          <p className="text-xs text-parchment-300">{def.epithet}</p>
         </div>
       </header>
 
       {state.kind === 'conjuring' && (
-        <p role="status" className="font-serif italic text-purple-200/60 motion-safe:animate-pulse">
+        <p role="status" className="font-serif italic text-parchment-300 spirit-breathe">
           Conjuring…
         </p>
       )}
 
       {state.kind === 'silent' && (
-        <p className="font-serif italic text-purple-300/50">
+        <p className="font-serif italic text-parchment-300">
           ✦ This spirit is silent. The others carry on.
         </p>
       )}
 
       {state.kind === 'speaking' && (
-        <div className="space-y-3 motion-safe:animate-[fadeIn_700ms_ease-out]">
-          <p className="text-sm leading-relaxed text-purple-50/90">{state.diagnosis}</p>
+        <div className="space-y-3 fade-rise">
+          <p className="text-sm leading-relaxed text-parchment-100">{state.diagnosis}</p>
           {state.suspectLines.length > 0 && (
-            <p className="text-xs text-purple-300/70">
+            <p className="text-xs text-parchment-300">
               Suspects line{state.suspectLines.length > 1 ? 's' : ''}:{' '}
               <span className={`font-mono ${def.accent}`}>
                 {state.suspectLines.join(', ')}
@@ -126,7 +126,7 @@ function GhostCard({ def, state }: { def: GhostDef; state: GhostState }) {
             </p>
           )}
           {state.fix && (
-            <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded border border-purple-800/40 bg-black/30 p-2 font-mono text-xs text-purple-100/80">
+            <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded border border-crypt-600 bg-black/40 p-2 font-mono text-xs text-parchment-200">
               {state.fix}
             </pre>
           )}
