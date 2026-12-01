@@ -98,7 +98,10 @@ describe('App flow', () => {
     await advance(0)
 
     expect(phase()).toBe('conjuring')
-    expect(conjuringCount()).toBe(3)
+    // The "Conjuring..." cards are replaced by the summoning log terminal.
+    expect(conjuringCount()).toBe(0)
+    expect(screen.queryByText(/Conjuring/)).toBeNull()
+    expect(screen.getByText('$ seance --summon')).toBeTruthy()
     expect(speakingCount()).toBe(0)
     expect(screen.getByPlaceholderText(/Paste your error trace/i).hasAttribute('disabled')).toBe(true)
     expect(screen.queryByTestId('planchette-board')).toBeNull()
@@ -280,6 +283,209 @@ describe('App flow', () => {
 
     expect(phase()).toBe('verdict')
     expect(speakingCount()).toBe(3)
+  })
+
+  describe('CLI séance (task 5.6)', () => {
+    const rowCount = (): number => document.querySelectorAll('article[data-ghost]').length
+    const figureIds = (): (string | null)[] =>
+      Array.from(document.querySelectorAll('article[data-ghost] svg[data-figure]')).map((s) =>
+        s.getAttribute('data-figure'),
+      )
+    const summonCount = (): number => document.querySelectorAll('[data-summon-line]').length
+
+    it('logs the summoning while waiting for the response, then no figures yet', async () => {
+      const pending = deferred<SeanceResponse>()
+      mockedPost.mockReturnValue(pending.promise)
+      render(<App />)
+
+      submit('TypeError: boom')
+      await advance(0)
+      expect(summonCount()).toBe(0)
+
+      await advance(500)
+      expect(summonCount()).toBe(1)
+      await advance(500)
+      expect(summonCount()).toBe(2)
+      await advance(500)
+      expect(summonCount()).toBe(3)
+      expect(screen.getByText('summoning the rubber duck... ok')).toBeTruthy()
+      expect(rowCount()).toBe(0)
+      expect(figureIds()).toEqual([])
+    })
+
+    it('keeps the staged reveal timing: 500ms, then 1.2s apart, then a 1.5s debate hold', async () => {
+      mockedPost.mockResolvedValue(makeResponse())
+      render(<App />)
+
+      submit('a\nb\nc')
+      await advance(0)
+      await advance(499)
+      expect(rowCount()).toBe(0)
+      expect(screen.getByText('$ seance --summon')).toBeTruthy()
+
+      await advance(1)
+      expect(rowCount()).toBe(1)
+      expect(screen.queryByText('$ seance --summon')).toBeNull()
+      expect(screen.getByText('$ seance --debug')).toBeTruthy()
+
+      await advance(1199)
+      expect(rowCount()).toBe(1)
+      await advance(1)
+      expect(rowCount()).toBe(2)
+
+      await advance(1199)
+      expect(rowCount()).toBe(2)
+      await advance(1)
+      expect(rowCount()).toBe(3)
+      expect(phase()).toBe('debate')
+
+      await advance(1499)
+      expect(phase()).toBe('debate')
+      await advance(1)
+      expect(phase()).toBe('verdict')
+    })
+
+    it('renders the debate stage as terminal rows with a figure and prompt per ghost, in order', async () => {
+      mockedPost.mockResolvedValue(makeResponse())
+      render(<App />)
+
+      submit('a\nb\nc')
+      for (let i = 0; i < 200 && phase() !== 'debate'; i++) await advance(100)
+
+      expect(phase()).toBe('debate')
+      const terminal = document.querySelector('[data-terminal]') as HTMLElement
+      expect(terminal.className).toContain('font-mono')
+      expect(figureIds()).toEqual(['sysadmin', 'compiler', 'duck'])
+      const rows = Array.from(document.querySelectorAll('article[data-ghost]'))
+      expect(rows.map((r) => r.textContent)).toEqual([
+        expect.stringContaining('sysadmin>Sysadmin says the port is taken.'),
+        expect.stringContaining('compiler>Compiler says undefined access.'),
+        expect.stringContaining('duck>Duck asks what you changed.'),
+      ])
+      // Latest row holds the live cursor.
+      expect(rows[2].querySelector('[data-cursor="active"]')).not.toBeNull()
+      expect(document.querySelectorAll('[data-cursor="active"]')).toHaveLength(1)
+      // Verdict-only things stay hidden during the debate.
+      expect(screen.queryByTestId('agreement-strip')).toBeNull()
+      expect(screen.queryByTestId('planchette-board')).toBeNull()
+    })
+
+    it('shows a silent ghost as a dimmed row in the terminal', async () => {
+      const base = makeResponse()
+      mockedPost.mockResolvedValue({
+        ...base,
+        personas: [base.personas[0], { name: 'Compiler', response: null }, base.personas[2]],
+      })
+      render(<App />)
+
+      submit('a\nb\nc')
+      await runToVerdict()
+
+      const row = screen.getByLabelText('The Compiler')
+      expect(row.getAttribute('data-state')).toBe('silent')
+      expect(row.textContent).toContain('This spirit is silent. The others carry on.')
+      expect(figureIds()).toEqual(['sysadmin', 'compiler', 'duck'])
+    })
+
+    it('shows the agreement strip in the verdict, between the planchette and the diff', async () => {
+      mockedPost.mockResolvedValue(makeResponse())
+      render(<App />)
+
+      submit('a\nb\nc')
+      await runToVerdict()
+
+      const strip = screen.getByTestId('agreement-strip')
+      expect(screen.getByTestId('agreement-summary').textContent).toBe('All three ghosts agree on line 3')
+      expect(strip.querySelector('li[data-line="3"]')?.getAttribute('data-unanimous')).toBe('true')
+
+      const board = screen.getByTestId('planchette-board')
+      const diff = screen.getByText(/Banishing Diff/i)
+      expect(board.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(strip.compareDocumentPosition(diff) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('shows a split vote and a silent ghost in the strip', async () => {
+      const lines = (suspectLines: number[]) => ({ diagnosis: 'd', suspectLines, fix: 'f' })
+      mockedPost.mockResolvedValue(
+        makeResponse({
+          personas: [
+            { name: 'Old Sysadmin', response: lines([2, 3]) },
+            { name: 'Compiler', response: null },
+            { name: 'Rubber Duck', response: lines([3]) },
+          ],
+        }),
+      )
+      render(<App />)
+
+      submit('a\nb\nc')
+      await runToVerdict()
+
+      expect(screen.getByTestId('agreement-summary').textContent).toBe('2 of 3 ghosts point at line 3')
+      expect(screen.getByTestId('agreement-strip').querySelectorAll('[data-marker]')).toHaveLength(6)
+    })
+
+    it('renders no strip when no ghost named a line', async () => {
+      const none = { diagnosis: 'd', suspectLines: [], fix: 'f' }
+      mockedPost.mockResolvedValue(
+        makeResponse({
+          personas: [
+            { name: 'Old Sysadmin', response: none },
+            { name: 'Compiler', response: none },
+            { name: 'Rubber Duck', response: none },
+          ],
+        }),
+      )
+      render(<App />)
+
+      submit('a\nb\nc')
+      await runToVerdict()
+
+      expect(phase()).toBe('verdict')
+      expect(screen.queryByTestId('agreement-strip')).toBeNull()
+      expect(screen.getByText(/Banishing Diff/i)).toBeTruthy()
+    })
+
+    it('removes the terminal and the strip when the spirits are dismissed', async () => {
+      mockedPost.mockResolvedValue(makeResponse())
+      render(<App />)
+
+      submit('a\nb\nc')
+      await runToVerdict()
+      expect(screen.getByTestId('agreement-strip')).toBeTruthy()
+
+      fireEvent.click(screen.getByRole('button', { name: /Dismiss the spirits/i }))
+      expect(screen.queryByTestId('agreement-strip')).toBeNull()
+      expect(document.querySelector('[data-terminal]')).toBeNull()
+    })
+
+    it('skips the summoning stagger and shows every row at once under reduced motion', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }))
+      mockedPost.mockResolvedValue(makeResponse())
+      render(<App />)
+
+      submit('a\nb\nc')
+      await advance(10)
+
+      expect(phase()).toBe('verdict')
+      expect(rowCount()).toBe(3)
+      expect(screen.getByTestId('agreement-strip')).toBeTruthy()
+    })
+  })
+
+  it('still shows the agreement strip when the synthesis failed but the ghosts named lines', async () => {
+    mockedPost.mockResolvedValue(makeResponse({ consensus: null }))
+    render(<App />)
+
+    submit('a\nb\nc')
+    await runToVerdict()
+
+    expect(screen.getByText(/could not reach a verdict/i)).toBeTruthy()
+    expect(screen.getByTestId('agreement-summary').textContent).toBe('All three ghosts agree on line 3')
   })
 
   it('tells the user when there is no consensus at all', async () => {

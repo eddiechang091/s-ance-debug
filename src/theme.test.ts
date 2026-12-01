@@ -17,10 +17,22 @@ describe('séance theme stylesheet', () => {
 
   it('disables every theme animation under prefers-reduced-motion', () => {
     expect(reduced.startsWith('@media (prefers-reduced-motion: reduce)')).toBe(true);
-    for (const selector of ['body::before', '.seance-title', '.spirit-breathe', '.planchette-glide', '.fade-rise']) {
+    for (const selector of ['body::before', '.seance-title', '.spirit-breathe', '.planchette-glide', '.fade-rise', '.terminal-cursor']) {
       expect(reduced).toContain(selector);
     }
     expect(reduced).toContain('animation: none');
+  });
+
+  it('blinks the terminal cursor in CSS only, and stops the blink under prefers-reduced-motion (task 5.6)', () => {
+    const beforeReduced = css.slice(0, css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(beforeReduced).toMatch(/@keyframes cursorBlink/);
+    expect(beforeReduced).toMatch(/\.terminal-cursor\s*{[^}]*animation:\s*cursorBlink/);
+    // Fixed-size block, so blinking cannot shift the text around it.
+    expect(beforeReduced).toMatch(/\.terminal-cursor\s*{[^}]*width:\s*0\.55em/);
+
+    // The reduced-motion rule that switches animations off must include the cursor.
+    const rule = reduced.slice(0, reduced.indexOf('}', reduced.indexOf('animation: none')));
+    expect(rule).toContain('.terminal-cursor');
   });
 
   it('ships no external font or image downloads', () => {

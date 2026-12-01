@@ -3,7 +3,9 @@ import SeanceInput from './components/SeanceInput'
 import GhostPanel from './components/GhostPanel'
 import Planchette from './components/Planchette'
 import DiffView from './components/DiffView'
+import AgreementStrip from './components/AgreementStrip'
 import { postSeance, type SeanceResponse } from './lib/api'
+import { prefersReducedMotion } from './lib/motion'
 
 /**
  * idle -> conjuring (waiting for / receiving ghosts) -> debate (all ghosts shown)
@@ -25,14 +27,6 @@ interface RevealTiming {
 
 const NORMAL_TIMING: RevealTiming = { firstGhostMs: 500, ghostStaggerMs: 1200, debateMs: 1500 }
 const REDUCED_MOTION_TIMING: RevealTiming = { firstGhostMs: 0, ghostStaggerMs: 0, debateMs: 0 }
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
 
 function errorMessage(err: unknown): string {
   if (
@@ -178,12 +172,16 @@ export default function App() {
               {consensus ? (
                 <>
                   <Planchette errorText={submittedText} suspectLines={consensus.suspectLines} />
+                  <AgreementStrip personas={response?.personas ?? []} />
                   <DiffView consensus={consensus} />
                 </>
               ) : (
-                <p role="status" className="font-serif italic text-parchment-300">
-                  &#10022; The spirits could not reach a verdict.
-                </p>
+                <>
+                  <p role="status" className="font-serif italic text-parchment-300">
+                    &#10022; The spirits could not reach a verdict.
+                  </p>
+                  <AgreementStrip personas={response?.personas ?? []} />
+                </>
               )}
               <button
                 type="button"
