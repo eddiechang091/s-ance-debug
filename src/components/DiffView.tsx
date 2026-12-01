@@ -22,6 +22,8 @@ export interface ClassifiedDiffLine {
 }
 
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
+// Same shape as HUNK_HEADER, capturing the old/new line counts (omitted count means 1).
+const HUNK_COUNTS = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 
 function splitLines(diff: string): string[] {
   const lines = diff.split(/\r\n|\r|\n/);
@@ -46,16 +48,35 @@ export function isValidUnifiedDiff(diff: string | null | undefined): boolean {
 }
 
 /**
- * Classify each diff line. State matters: before the first hunk, `---`/`+++` are file
- * headers; inside a hunk, a line starting with `---` is a removed line whose content
- * begins with `--`.
+ * Classify each diff line. State matters: outside a hunk, `---`/`+++` are file headers;
+ * inside a hunk, a line starting with `---` is a removed line whose content begins
+ * with `--`.
+ *
+ * The hunk's declared line counts (`@@ -a,b +c,d @@`, count 1 when omitted) are
+ * tracked so a following file's `--- `/`+++ ` headers are recognised again:
+ * - `diff --git` always ends the hunk (no hunk body line can start with `d`).
+ * - Once both counts are used up, a `--- ` line directly followed by a `+++ ` line is
+ *   the next file's header and ends the hunk. Any other line after that point is still
+ *   read as hunk body, so a diff with miscounted headers (common in model output)
+ *   keeps rendering as added/removed/context instead of falling back to meta.
  */
 export function classifyDiffLines(diff: string): ClassifiedDiffLine[] {
+  const lines = splitLines(diff);
   let inHunk = false;
-  return splitLines(diff).map((text): ClassifiedDiffLine => {
-    if (HUNK_HEADER.test(text)) {
+  let oldLeft = 0;
+  let newLeft = 0;
+
+  return lines.map((text, i): ClassifiedDiffLine => {
+    const counts = HUNK_COUNTS.exec(text);
+    if (counts) {
       inHunk = true;
+      oldLeft = counts[1] === undefined ? 1 : Number(counts[1]);
+      newLeft = counts[2] === undefined ? 1 : Number(counts[2]);
       return { kind: 'hunk', text };
+    }
+    if (inHunk && text.startsWith('diff --git ')) inHunk = false;
+    if (inHunk && oldLeft === 0 && newLeft === 0 && text.startsWith('--- ') && lines[i + 1]?.startsWith('+++ ')) {
+      inHunk = false;
     }
     if (!inHunk) {
       if (text.startsWith('--- ')) return { kind: 'file-old', text };
@@ -63,8 +84,16 @@ export function classifyDiffLines(diff: string): ClassifiedDiffLine[] {
       return { kind: 'meta', text };
     }
     if (text.startsWith('\\')) return { kind: 'meta', text };
-    if (text.startsWith('+')) return { kind: 'added', text };
-    if (text.startsWith('-')) return { kind: 'removed', text };
+    if (text.startsWith('+')) {
+      newLeft = Math.max(newLeft - 1, 0);
+      return { kind: 'added', text };
+    }
+    if (text.startsWith('-')) {
+      oldLeft = Math.max(oldLeft - 1, 0);
+      return { kind: 'removed', text };
+    }
+    oldLeft = Math.max(oldLeft - 1, 0);
+    newLeft = Math.max(newLeft - 1, 0);
     return { kind: 'context', text };
   });
 }
