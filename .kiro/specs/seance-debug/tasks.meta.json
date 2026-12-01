@@ -229,6 +229,18 @@
         "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
         "timestamp": 1796139366172
       }
+    ],
+    "4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)": [
+      {
+        "executionId": "77525bd2-0c0b-45a6-a5b4-7113c508bbdb",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796139800206
+      },
+      {
+        "executionId": "9ea1c0c3-8a6c-4307-85e5-be9b7e4ef4c0",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796140647663
+      }
     ]
   }
 }

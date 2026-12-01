@@ -34,7 +34,7 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [x] 4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)
 - [ ] 4.3 Playwright MCP verification pass: paste sample → planchette settles → diff visible → copy works; screenshot each stage. (Design)
 - [x] 4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)
-- [ ] 4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)
+- [x] 4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)
 
 ## Phase 5 — Ship (Dec 3–4, submit by Dec 4 6:00 PM Halifax)
 - [ ] 5.1 Production deploy from `main`; smoke-test the public URL in desktop Chrome. (REQ-8)
