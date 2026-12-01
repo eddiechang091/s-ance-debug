@@ -29,3 +29,5 @@ dist-ssr
 !.env.example
 
 # NOTE: .kiro/ is intentionally NOT ignored — Kiroween requires it at the repo root.
+docs/screenshots/
+.playwright-mcp/

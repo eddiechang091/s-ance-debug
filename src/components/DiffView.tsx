@@ -109,7 +109,7 @@ const LINE_STYLES: Record<DiffLineKind, string> = {
 };
 
 const BUTTON_STYLE =
-  'rounded border border-candle-700/60 bg-crypt-800 px-3 py-1.5 font-serif text-sm text-candle-200 ' +
+  'rounded border border-candle-700/60 bg-crypt-800 px-3 py-3 font-serif text-sm text-candle-200 ' +
   'transition-colors hover:bg-crypt-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-candle-400/70';
 
 const FEEDBACK_MS = 4000;
