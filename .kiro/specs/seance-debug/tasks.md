@@ -27,6 +27,7 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 - [x] 3.3 `DiffView.tsx`: consensus summary + root cause + syntax-highlighted unified diff. (REQ-3)
 - [ ] 3.4 Copy-diff (clipboard + "Diff copied — go banish it.") and Download `.patch`. (REQ-5)
 - [ ] 3.5 Séance visual theme: dark candlelit palette, serif display type, restrained animation. No jump-scares, no copyrighted assets. (Design)
+- [ ] 3.6 `App.tsx` integration: idle → conjuring → debate → verdict state machine, staged ghost reveal, exact-text Planchette. (REQ-2, REQ-3, REQ-4)
 
 ## Phase 4 — Hardening
 - [ ] 4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)
