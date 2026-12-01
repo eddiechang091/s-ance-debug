@@ -159,6 +159,30 @@
         "chatSessionId": "sess_92ecfdef-a1e7-489d-a655-e6913ae8a652",
         "timestamp": 1796072675564
       }
+    ],
+    "3.4 Copy-diff (clipboard + \"Diff copied — go banish it.\") and Download `.patch`. (REQ-5)": [
+      {
+        "executionId": "47d062b4-d6c2-4fe7-ba04-b3bcbeb0c04c",
+        "chatSessionId": "sess_f31c883b-d248-467b-8c88-1559d6141b95",
+        "timestamp": 1796093413879
+      },
+      {
+        "executionId": "47d062b4-d6c2-4fe7-ba04-b3bcbeb0c04c",
+        "chatSessionId": "sess_f31c883b-d248-467b-8c88-1559d6141b95",
+        "timestamp": 1796093563592
+      }
+    ],
+    "3.5 Séance visual theme: dark candlelit palette, serif display type, restrained animation. No jump-scares, no copyrighted assets. (Design)": [
+      {
+        "executionId": "b08d9e0f-f4fe-4b8d-8027-980eb76fc3af",
+        "chatSessionId": "sess_f31c883b-d248-467b-8c88-1559d6141b95",
+        "timestamp": 1796093837417
+      },
+      {
+        "executionId": "b08d9e0f-f4fe-4b8d-8027-980eb76fc3af",
+        "chatSessionId": "sess_f31c883b-d248-467b-8c88-1559d6141b95",
+        "timestamp": 1796094129128
+      }
     ]
   }
 }

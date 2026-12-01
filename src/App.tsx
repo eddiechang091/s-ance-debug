@@ -143,11 +143,14 @@ export default function App() {
       data-phase={phase}
       className="min-h-screen flex flex-col items-center px-6 py-12 text-center"
     >
-      <p className="text-sm tracking-[0.3em] uppercase text-purple-300/70">
+      <p className="text-sm tracking-[0.3em] uppercase text-candle-500">
         Kiroween 2026 &middot; Frankenstein
       </p>
-      <h1 className="mt-4 text-5xl font-serif">S&eacute;ance Debug</h1>
-      <p className="mt-4 max-w-xl text-lg text-purple-100/80">
+      <h1 className="seance-title mt-4 text-4xl font-serif sm:text-5xl">S&eacute;ance Debug</h1>
+      <p aria-hidden="true" className="mt-3 text-candle-600">
+        &#10022; &nbsp; &#10022; &nbsp; &#10022;
+      </p>
+      <p className="mt-4 max-w-xl text-lg leading-relaxed text-parchment-200">
         Paste a stack trace and three ghosts &mdash; a 1990s sysadmin, the compiler,
         and a rubber duck &mdash; hold a s&eacute;ance and hand you one fix as a diff,
         while a ouija planchette points at the buggy line.
@@ -160,7 +163,7 @@ export default function App() {
       {error && (
         <div
           role="alert"
-          className="mt-6 w-full max-w-2xl rounded border border-rose-700/30 bg-rose-950/30 px-3 py-2 text-sm text-rose-300/90"
+          className="fade-rise mt-6 w-full max-w-2xl rounded border border-rose-700/40 bg-rose-950/40 px-3 py-2 text-sm text-rose-200"
         >
           &#10022; {error}
         </div>
@@ -171,21 +174,21 @@ export default function App() {
           <GhostPanel personas={visiblePersonas} isConjuring={phase === 'conjuring'} />
 
           {phase === 'verdict' && (
-            <section aria-label="The verdict" className="mx-auto w-full max-w-5xl space-y-6">
+            <section aria-label="The verdict" className="fade-rise mx-auto w-full max-w-5xl space-y-6">
               {consensus ? (
                 <>
                   <Planchette errorText={submittedText} suspectLines={consensus.suspectLines} />
                   <DiffView consensus={consensus} />
                 </>
               ) : (
-                <p role="status" className="font-serif italic text-purple-200/70">
+                <p role="status" className="font-serif italic text-parchment-300">
                   &#10022; The spirits could not reach a verdict.
                 </p>
               )}
               <button
                 type="button"
                 onClick={handleReset}
-                className="rounded-lg border-2 border-purple-500/50 bg-purple-900/40 px-6 py-2 font-serif text-purple-100 transition-colors hover:border-purple-400/70 hover:bg-purple-800/50 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                className="rounded-lg border-2 border-candle-700/60 bg-crypt-800 px-6 py-2 font-serif text-parchment-100 transition-colors hover:border-candle-500/70 hover:bg-crypt-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-candle-400/70"
               >
                 Dismiss the spirits
               </button>

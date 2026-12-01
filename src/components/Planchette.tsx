@@ -46,11 +46,11 @@ function PlanchetteGlyph() {
     <svg
       aria-hidden="true"
       viewBox="0 0 32 24"
-      className="h-6 w-8 text-amber-200/90 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)]"
+      className="h-6 w-8 text-candle-200 drop-shadow-[0_0_6px_rgba(251,191,36,0.45)]"
     >
       <path
         d="M2 12 C 8 2, 22 2, 30 12 C 22 22, 8 22, 2 12 Z"
-        fill="rgba(60,30,90,0.85)"
+        fill="rgba(42,31,23,0.92)"
         stroke="currentColor"
         strokeWidth="1.5"
       />
@@ -90,11 +90,11 @@ export default function Planchette({ errorText, suspectLines }: PlanchetteProps)
       data-testid="planchette-board"
       data-target-line={targetRow !== null ? targetRow + 1 : undefined}
       data-settled={settled ? 'true' : 'false'}
-      className="w-full overflow-x-auto rounded-lg border border-purple-700/40 bg-black/40"
+      className="w-full overflow-x-auto rounded-lg border border-crypt-600 bg-black/40"
     >
       <pre
         aria-label="Pasted error"
-        className="m-0 p-3 font-mono text-xs text-purple-100/85"
+        className="m-0 p-3 font-mono text-xs text-parchment-200"
         style={{ lineHeight: `${ROW_HEIGHT_REM}rem` }}
       >
         {/* min-w-max keeps rows (and the highlight) as wide as the longest line. */}
@@ -109,14 +109,14 @@ export default function Planchette({ errorText, suspectLines }: PlanchetteProps)
                 data-highlighted={highlighted ? 'true' : undefined}
                 className={`flex whitespace-pre transition-colors duration-500 ${
                   highlighted
-                    ? 'planchette-line-highlight bg-amber-400/15 text-amber-50 shadow-[inset_3px_0_0_0_rgba(251,191,36,0.8)]'
+                    ? 'planchette-line-highlight bg-candle-400/15 text-candle-200 shadow-[inset_3px_0_0_0_rgba(251,191,36,0.8)]'
                     : ''
                 }`}
                 style={{ height: `${ROW_HEIGHT_REM}rem` }}
               >
                 {/* Fixed gutters: planchette lane, then line number. Reserved up front so settling shifts nothing. */}
                 <span aria-hidden="true" className="w-10 shrink-0" />
-                <span aria-hidden="true" className="w-8 shrink-0 select-none pr-2 text-right text-purple-400/50">
+                <span aria-hidden="true" className="w-8 shrink-0 select-none pr-2 text-right text-parchment-400">
                   {i + 1}
                 </span>
                 <span>{line}</span>
