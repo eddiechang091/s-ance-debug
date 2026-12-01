@@ -453,3 +453,194 @@ describe.skipIf(!gitAvailable())('fallback diffs pass `git apply --check` (fix b
     expect(result.ok).toBe(true);
   });
 });
+
+const notFound = (name: string): string => `ModuleNotFoundError: No module named '${name}'`;
+
+describe('Python import name vs PyPI package name (fix c)', () => {
+  const MAPPED: Array<[string, string]> = [
+    ['PIL', 'Pillow'],
+    ['cv2', 'opencv-python'],
+    ['yaml', 'PyYAML'],
+    ['sklearn', 'scikit-learn'],
+    ['bs4', 'beautifulsoup4'],
+    ['dotenv', 'python-dotenv'],
+    ['dateutil', 'python-dateutil'],
+    ['jwt', 'PyJWT'],
+    ['serial', 'pyserial'],
+    ['OpenSSL', 'pyOpenSSL'],
+    ['Crypto', 'pycryptodome'],
+    ['attr', 'attrs'],
+    ['magic', 'python-magic'],
+    ['MySQLdb', 'mysqlclient'],
+    ['psycopg2', 'psycopg2-binary'],
+    ['git', 'GitPython'],
+    ['usb', 'pyusb'],
+    ['zmq', 'pyzmq'],
+    ['skimage', 'scikit-image'],
+    ['google.protobuf', 'protobuf'],
+  ];
+
+  it.each(MAPPED)('maps the import %s to the package %s in the diff and says so', (importName, packageName) => {
+    const hint = buildFallbackHints(notFound(importName));
+    expect(hint.diff).toBe(`--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,1 @@\n+${packageName}`);
+    expect(hint.summary).toContain(`The import '${importName}' is installed by the PyPI package '${packageName}'`);
+    expect(hint.summary).not.toMatch(/may differ/);
+    expectHunkCountsMatchBody(hint.diff);
+    expect(isValidDiff(hint.diff)).toBe(true);
+  });
+
+  it('keeps an unmapped import name, with a caveat in the diff and the summary', () => {
+    const hint = buildFallbackHints(notFound('database'));
+    expect(hint.diff).toBe(
+      "--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,2 @@\n+# NOTE: confirm the PyPI package name for the import 'database'\n+database"
+    );
+    expect(hint.summary).toContain("The PyPI package name may differ from the import name 'database'");
+    expect(hint.summary).toContain('Confirm the package name before installing it.');
+    expect(hint.summary).not.toMatch(/is installed by/);
+    expect(hint.rootCause).toBe('Python module not found');
+    expectHunkCountsMatchBody(hint.diff);
+    expect(isValidDiff(hint.diff)).toBe(true);
+  });
+
+  it('Python sample: caveat reaches the consensus the handler returns', async () => {
+    const consensus = await runSilentSeance(sampleText('python-modulenotfound'));
+    expect(consensus.summary).toContain("may differ from the import name 'database'");
+    expect(consensus.diff).toContain('+# NOTE: confirm the PyPI package name for the import');
+    expect(consensus.diff.split('\n').at(-1)).toBe('+database');
+  });
+
+  it('uses the top-level import for lookup: yaml.constructor -> PyYAML, PIL.Image -> Pillow', () => {
+    expect(buildFallbackHints(notFound('yaml.constructor')).diff.split('\n').at(-1)).toBe('+PyYAML');
+    expect(buildFallbackHints(notFound('PIL.Image')).diff.split('\n').at(-1)).toBe('+Pillow');
+    expect(buildFallbackHints(notFound('google.protobuf.message')).diff.split('\n').at(-1)).toBe('+protobuf');
+  });
+
+  it('an unmapped dotted import is kept as written, with the caveat', () => {
+    const hint = buildFallbackHints(notFound('pkg.sub'));
+    expect(hint.diff).toContain('+pkg.sub');
+    expect(hint.summary).toContain("import name 'pkg.sub'");
+  });
+
+  it('`google` alone is not mapped (it belongs to many packages)', () => {
+    const hint = buildFallbackHints(notFound('google.cloud'));
+    expect(hint.diff.split('\n').at(-1)).toBe('+google.cloud');
+    expect(hint.summary).toContain('may differ');
+  });
+
+  it('lookup is case-sensitive: pil and Yaml are not mapped', () => {
+    expect(buildFallbackHints(notFound('pil')).diff.split('\n').at(-1)).toBe('+pil');
+    expect(buildFallbackHints(notFound('Yaml')).diff.split('\n').at(-1)).toBe('+Yaml');
+  });
+
+  it('object member names never resolve through the prototype', () => {
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      const hint = buildFallbackHints(notFound(name));
+      expect(hint.diff.split('\n').at(-1), name).toBe(`+${name}`);
+      expect(hint.summary, name).toContain('may differ');
+    }
+  });
+
+  it('still takes the double-quoted form', () => {
+    expect(buildFallbackHints('ModuleNotFoundError: No module named "cv2"').diff).toContain('+opencv-python');
+  });
+
+  describe('crafted module names cannot add diff lines or odd characters', () => {
+    const SAFE_LINE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+
+    /** Every added line of the requirements.txt diff is a package line or the fixed NOTE comment. */
+    function expectOnlySafeAdditions(diff: string): void {
+      const lines = diff.split('\n');
+      expect(lines.slice(0, 3)).toEqual(['--- /dev/null', '+++ b/requirements.txt', expect.stringMatching(/^@@ -0,0 \+1,[12] @@$/)]);
+      for (const line of lines.slice(3)) {
+        expect(line.startsWith('+'), line).toBe(true);
+        const body = line.slice(1);
+        if (body.startsWith('# NOTE: ')) {
+          expect(body).toMatch(/^# NOTE: confirm the PyPI package name for the import '[A-Za-z0-9_][A-Za-z0-9_.-]*'$/);
+        } else {
+          expect(body).toMatch(SAFE_LINE);
+        }
+      }
+    }
+
+    it.each([
+      ['a newline and a fake diff header', "ModuleNotFoundError: No module named 'x\n+++ b/evil'"],
+      ['a space and a pip option', "ModuleNotFoundError: No module named 'x --index-url http://evil'"],
+      ['a semicolon', "ModuleNotFoundError: No module named 'x; rm -rf /'"],
+      ['plus signs', "ModuleNotFoundError: No module named '+++'"],
+      ['a leading hyphen (pip option)', "ModuleNotFoundError: No module named '--index-url'"],
+      ['a carriage return', "ModuleNotFoundError: No module named 'x\r+++ b/evil'"],
+      ['a slash', "ModuleNotFoundError: No module named '../../etc/passwd'"],
+      ['an empty name', "ModuleNotFoundError: No module named ''"],
+    ])('rejects %s: the hint does not apply and nothing is injected', (_label, text) => {
+      const hint = buildFallbackHints(text);
+      expect(hint.rootCause).not.toBe('Python module not found');
+      expect(hint.diff).not.toContain('evil');
+      expect(hint.diff).not.toContain('--index-url');
+      expect(hint.diff).not.toContain('rm -rf');
+      expect(hint.summary).not.toContain('evil');
+    });
+
+    it('a later well-formed name on the same line is used instead of the crafted one', () => {
+      const hint = buildFallbackHints("ModuleNotFoundError: No module named 'a b' 'good'");
+      expectOnlySafeAdditions(hint.diff);
+      expect(hint.diff).toContain('+good');
+    });
+
+    it('every accepted name yields only safe added lines', () => {
+      for (const name of ['numpy', 'PIL', 'a.b.c', 'x-y_z', '_private', '9lives', 'google.protobuf']) {
+        expectOnlySafeAdditions(buildFallbackHints(notFound(name)).diff);
+      }
+    });
+  });
+
+  it('hunk counts stay correct for mapped and unmapped imports', () => {
+    for (const name of ['PIL', 'database', 'numpy', 'yaml.constructor']) {
+      expectHunkCountsMatchBody(buildFallbackHints(notFound(name)).diff);
+    }
+  });
+});
+
+describe.skipIf(!gitAvailable())('requirements.txt hints pass `git apply --check` (fix c)', () => {
+  let dir = '';
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'seance-req-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function check(diff: string, files: Record<string, string> = {}): { ok: boolean; output: string } {
+    for (const [name, content] of Object.entries(files)) {
+      writeFileSync(join(dir, name), content, { encoding: 'utf8' });
+    }
+    const patchPath = join(dir, 'seance-fix.patch');
+    writeFileSync(patchPath, diff.endsWith('\n') ? diff : `${diff}\n`, { encoding: 'utf8' });
+    try {
+      execFileSync('git', ['apply', '--check', patchPath], { cwd: dir, stdio: 'pipe' });
+      return { ok: true, output: '' };
+    } catch (error) {
+      return { ok: false, output: (error as { stderr?: Buffer }).stderr?.toString() ?? String(error) };
+    }
+  }
+
+  it.each(['database', 'numpy', 'PIL', 'yaml', 'google.protobuf'])('new-file patch for %s applies', (name) => {
+    const result = check(buildFallbackHints(notFound(name)).diff);
+    expect(result.output).toBe('');
+    expect(result.ok).toBe(true);
+  });
+
+  it('the Python sample patch applies', () => {
+    const result = check(buildFallbackHints(sampleText('python-modulenotfound')).diff);
+    expect(result.output).toBe('');
+    expect(result.ok).toBe(true);
+  });
+
+  it('control: a header that claims more added lines than the hunk holds is rejected', () => {
+    const { diff } = buildFallbackHints(notFound('database'));
+    const result = check(diff.replace('@@ -0,0 +1,2 @@', '@@ -0,0 +1,3 @@'));
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/corrupt patch/i);
+  });
+});

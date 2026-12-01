@@ -364,6 +364,59 @@ export function findFirstFrameLine(errorText: string): number | null {
   return findFirstFrame(errorText)?.lineNumber ?? null;
 }
 
+const HINT_SUMMARY = 'The spirits are silent, but the signs point to a common issue.';
+
+// Well-known Python imports whose PyPI package has a different name. Keys are the
+// import name exactly as written (case-sensitive). Lookup uses the top-level import
+// (before the first dot); `google.protobuf` is the one dotted entry, because `google`
+// alone belongs to many unrelated packages. A Map, so names such as `constructor`
+// or `__proto__` can never resolve to an inherited object member.
+const PYPI_PACKAGE_BY_IMPORT: ReadonlyMap<string, string> = new Map([
+  ['PIL', 'Pillow'],
+  ['cv2', 'opencv-python'],
+  ['yaml', 'PyYAML'],
+  ['sklearn', 'scikit-learn'],
+  ['bs4', 'beautifulsoup4'],
+  ['dotenv', 'python-dotenv'],
+  ['dateutil', 'python-dateutil'],
+  ['jwt', 'PyJWT'],
+  ['serial', 'pyserial'],
+  ['OpenSSL', 'pyOpenSSL'],
+  ['Crypto', 'pycryptodome'],
+  ['attr', 'attrs'],
+  ['magic', 'python-magic'],
+  ['MySQLdb', 'mysqlclient'],
+  ['psycopg2', 'psycopg2-binary'],
+  ['git', 'GitPython'],
+  ['usb', 'pyusb'],
+  ['zmq', 'pyzmq'],
+  ['skimage', 'scikit-image'],
+  ['google.protobuf', 'protobuf'],
+]);
+
+/**
+ * The PyPI package to list for a Python import. `mapped` is false when the import is not
+ * in the known-mismatch map: the import name is then used as is, as a guess the user
+ * must confirm.
+ */
+export function pypiPackageFor(importName: string): { packageName: string; mapped: boolean } {
+  const [top, second] = importName.split('.');
+  const packageName =
+    (second === undefined ? undefined : PYPI_PACKAGE_BY_IMPORT.get(`${top}.${second}`)) ??
+    PYPI_PACKAGE_BY_IMPORT.get(top);
+  return packageName === undefined ? { packageName: importName, mapped: false } : { packageName, mapped: true };
+}
+
+// The quoted module name. It ends up as a line of requirements.txt and in the summary,
+// so it is restricted to [A-Za-z0-9_.-] and must start with a letter, digit or underscore
+// (a leading `-` would be read by pip as an option). Anything else (whitespace, newline,
+// `;`, `+++`, quotes) does not match, so the hint does not apply.
+const MODULE_NAME = /ModuleNotFoundError[:\s]+.*?['"]([A-Za-z0-9_][A-Za-z0-9_.-]*)['"]/i;
+
+function extractModuleName(errorText: string): string | null {
+  return MODULE_NAME.exec(errorText)?.[1] ?? null;
+}
+
 /**
  * Build fallback hints using regex patterns when all personas fail.
  * Detects common errors and provides actionable advice.
@@ -380,6 +433,8 @@ export function buildFallbackHints(errorText: string): {
     rootCause: string;
     extract: (errorText: string) => string | null;
     diffTemplate: (value: string, frame: StackFrame | null) => string;
+    /** Optional sentence appended to the summary. */
+    summaryNote?: (value: string) => string;
     /**
      * Where the suspect line points. 'header' is line 1 (the error message itself);
      * 'frame' is the first stack frame, falling back to line 1 when there is none.
@@ -402,10 +457,24 @@ export function buildFallbackHints(errorText: string): {
     {
       rootCause: 'Python module not found',
       suspect: 'frame',
-      extract: (text) => text.match(/ModuleNotFoundError[:\s]+.*?['"]([^'"]+)['"]/i)?.[1] ?? null,
+      extract: extractModuleName,
       // Pure addition to a new file: the old side is empty, so `-0,0`.
-      diffTemplate: (module) =>
-        buildFileDiff('/dev/null', 'b/requirements.txt', 1, [{ op: '+', text: module }]),
+      diffTemplate: (module) => {
+        const { packageName, mapped } = pypiPackageFor(module);
+        const lines: DiffLine[] = [];
+        // pip ignores `#` lines. An unmapped import is a guess, so the diff says so.
+        if (!mapped) {
+          lines.push({ op: '+', text: `# NOTE: confirm the PyPI package name for the import '${module}'` });
+        }
+        lines.push({ op: '+', text: packageName });
+        return buildFileDiff('/dev/null', 'b/requirements.txt', 1, lines);
+      },
+      summaryNote: (module) => {
+        const { packageName, mapped } = pypiPackageFor(module);
+        return mapped
+          ? `The import '${module}' is installed by the PyPI package '${packageName}', so '${packageName}' is added to requirements.txt.`
+          : `The PyPI package name may differ from the import name '${module}'. Confirm the package name before installing it.`;
+      },
     },
     {
       rootCause: 'Attempting to access property of undefined or null',
@@ -430,7 +499,9 @@ export function buildFallbackHints(errorText: string): {
     const value = pattern.extract(errorText);
     if (value !== null) {
       return {
-        summary: 'The spirits are silent, but the signs point to a common issue.',
+        summary: pattern.summaryNote
+          ? `${HINT_SUMMARY} ${pattern.summaryNote(value)}`
+          : HINT_SUMMARY,
         rootCause: pattern.rootCause,
         diff: pattern.diffTemplate(value, frame),
         suspectLines: [pattern.suspect === 'frame' ? (frame?.lineNumber ?? 1) : 1]

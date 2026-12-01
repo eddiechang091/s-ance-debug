@@ -317,12 +317,17 @@ describe('deterministic fallback hints when every persona fails (REQ-3)', () => 
     expect(consensus.suspectLines).toEqual([2]);
     // Updated (item 3 of the 4.1 follow-up): the old expectation `-1,0 +1,1` encoded the bad hunk header.
     // A pure addition into a new file is `--- /dev/null` with `-0,0 +1,N`.
-    expect(consensus.diff).toBe('--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,1 @@\n+database');
+    // Updated (4.2 follow-up, fix c): `database` is not a known import/package mismatch, so the diff
+    // keeps the import name and adds a `#` comment line asking the user to confirm the package name.
+    expect(consensus.diff).toBe(
+      "--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,2 @@\n+# NOTE: confirm the PyPI package name for the import 'database'\n+database"
+    );
   });
 
   it('ModuleNotFoundError: handles dotted names and is case-insensitive', async () => {
     expect((await seance("ModuleNotFoundError: No module named 'pkg.sub'")).consensus.diff).toContain('+pkg.sub');
-    expect((await seance('modulenotfounderror: no module named "yaml"')).consensus.diff).toContain('+yaml');
+    // Updated (4.2 follow-up, fix c): the import `yaml` is installed by the package PyYAML.
+    expect((await seance('modulenotfounderror: no module named "yaml"')).consensus.diff).toContain('+PyYAML');
   });
 
   it('ModuleNotFoundError without a quoted module name falls through to the generic hint', async () => {

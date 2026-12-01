@@ -120,7 +120,11 @@ describe('hunk header counts come from the real line counts (item 3)', () => {
 
   it('ModuleNotFoundError hint: a pure addition to a new file is -0,0 +1,1 from /dev/null', () => {
     const { diff } = buildFallbackHints("ModuleNotFoundError: No module named 'numpy'");
-    expect(diff).toBe('--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,1 @@\n+numpy');
+    // Updated (4.2 follow-up, fix c): numpy is not in the known-mismatch map, so the diff adds a
+    // `#` comment line above the package line asking the user to confirm the PyPI package name.
+    expect(diff).toBe(
+      "--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,2 @@\n+# NOTE: confirm the PyPI package name for the import 'numpy'\n+numpy"
+    );
     expectHunkCountsMatchBody(diff);
   });
 

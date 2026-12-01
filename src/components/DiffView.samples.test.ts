@@ -108,8 +108,8 @@ const FIXTURES: SampleFixture[] = [
   {
     sampleId: 'python-modulenotfound',
     fallback: {
-      head: ['--- /dev/null', '+++ b/requirements.txt', '@@ -0,0 +1,1 @@'],
-      changedLines: ['+database'],
+      head: ['--- /dev/null', '+++ b/requirements.txt', '@@ -0,0 +1,2 @@'],
+      changedLines: ["+# NOTE: confirm the PyPI package name for the import 'database'", '+database'],
       rootCause: 'Python module not found',
       suspectLines: [2],
     },
