@@ -47,6 +47,8 @@ interface SampleFixture {
     /** Lines the hunk must contain, exact. */
     changedLines: string[];
     rootCause: string;
+    /** The first stack frame of the sample (line 2); line 1 for EADDRINUSE, whose frames are Node internals. */
+    suspectLines: number[];
   };
   /** Scenario b: the JSON each persona call returns. */
   persona: { diagnosis: string; suspectLines: number[]; fix: string };
@@ -77,6 +79,7 @@ const FIXTURES: SampleFixture[] = [
         '+const value = obj?.map; // or check if (obj) first',
       ],
       rootCause: 'Attempting to access property of undefined or null',
+      suspectLines: [2],
     },
     persona: {
       diagnosis:
@@ -108,6 +111,7 @@ const FIXTURES: SampleFixture[] = [
       head: ['--- /dev/null', '+++ b/requirements.txt', '@@ -0,0 +1,1 @@'],
       changedLines: ['+database'],
       rootCause: 'Python module not found',
+      suspectLines: [2],
     },
     persona: {
       diagnosis:
@@ -142,6 +146,7 @@ const FIXTURES: SampleFixture[] = [
         ' const PORT = process.env.PORT || 3000;',
       ],
       rootCause: 'Port already in use',
+      suspectLines: [1],
     },
     persona: {
       diagnosis:
@@ -280,7 +285,7 @@ for (const fx of FIXTURES) {
       const { consensus } = body;
       expect(Object.keys(consensus).sort()).toEqual(CONSENSUS_KEYS);
       expect(consensus.rootCause).toBe(fx.fallback.rootCause);
-      expect(consensus.suspectLines).toEqual([1]);
+      expect(consensus.suspectLines).toEqual(fx.fallback.suspectLines);
       const lines = consensus.diff.split('\n');
       expect(lines.slice(0, 3)).toEqual(fx.fallback.head);
       for (const changed of fx.fallback.changedLines) expect(lines).toContain(changed);

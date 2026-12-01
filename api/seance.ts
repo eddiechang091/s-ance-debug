@@ -6,6 +6,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { splitErrorLines } from './prompts.js';
 
 type PersonaResponse = {
   diagnosis: string;
@@ -268,6 +269,51 @@ export function clampSuspectLines(suspectLines: unknown, lineCount: number): num
   );
 }
 
+// A JS/Node stack frame: `at` after leading whitespace, then something, and the line
+// carries a location (`:<digit>`), `<anonymous>` or `native`. The location requirement
+// keeps prose such as "at the end of the file" from being read as a frame.
+const JS_FRAME = /^[ \t]*at[ \t]+\S.*(?::\d|<anonymous>|\bnative\b)/;
+
+// A Python frame: `File "<path>", line N`, after leading whitespace.
+const PY_FRAME = /^[ \t]*File[ \t]+"[^"]*",[ \t]*line[ \t]+\d+/;
+
+// Frames that are not the user's code: dependencies, Node internals and Python
+// site-packages. `internal/` must not follow a path character, so a user directory
+// such as `src/internal/db.ts` still counts as user code.
+const NON_USER_FRAME = /node_modules|(?<![\w./\\-])internal[\\/]|(?<!\w)node:|site-packages|dist-packages/;
+
+export interface StackFrame {
+  /** 1-based line of the frame in the pasted text (same numbering as splitErrorLines). */
+  lineNumber: number;
+  /** The frame line as pasted. */
+  text: string;
+}
+
+/**
+ * Find the frame the fallback hints should point at. Frames are scanned in text order.
+ * The first frame in user code wins; when every frame is a dependency or a runtime
+ * internal, the first frame of any kind is used. Returns null when the text has no
+ * stack frame. Lines are numbered with splitErrorLines, the rule used by the prompts,
+ * the clamp and the Planchette.
+ */
+export function findFirstFrame(errorText: string): StackFrame | null {
+  let firstAny: StackFrame | null = null;
+  const lines = splitErrorLines(errorText);
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i];
+    if (!JS_FRAME.test(text) && !PY_FRAME.test(text)) continue;
+    const frame: StackFrame = { lineNumber: i + 1, text };
+    if (!NON_USER_FRAME.test(text)) return frame;
+    firstAny ??= frame;
+  }
+  return firstAny;
+}
+
+/** The 1-based line of the frame chosen by findFirstFrame, or null when there is none. */
+export function findFirstFrameLine(errorText: string): number | null {
+  return findFirstFrame(errorText)?.lineNumber ?? null;
+}
+
 /**
  * Build fallback hints using regex patterns when all personas fail.
  * Detects common errors and provides actionable advice.
@@ -284,9 +330,17 @@ export function buildFallbackHints(errorText: string): {
     rootCause: string;
     extract: (errorText: string) => string | null;
     diffTemplate: (value: string) => string;
+    /**
+     * Where the suspect line points. 'header' is line 1 (the error message itself);
+     * 'frame' is the first stack frame, falling back to line 1 when there is none.
+     */
+    suspect: 'header' | 'frame';
   }> = [
     {
       rootCause: 'Port already in use',
+      // The diagnosis is a port conflict, not a frame in user code (the frames of an
+      // EADDRINUSE trace are Node internals), so the error header is the suspect.
+      suspect: 'header',
       extract: extractPort,
       diffTemplate: (port) =>
         buildFileDiff('a/server.js', 'b/server.js', 1, [
@@ -297,6 +351,7 @@ export function buildFallbackHints(errorText: string): {
     },
     {
       rootCause: 'Python module not found',
+      suspect: 'frame',
       extract: (text) => text.match(/ModuleNotFoundError[:\s]+.*?['"]([^'"]+)['"]/i)?.[1] ?? null,
       // Pure addition to a new file: the old side is empty, so `-0,0`.
       diffTemplate: (module) =>
@@ -304,6 +359,7 @@ export function buildFallbackHints(errorText: string): {
     },
     {
       rootCause: 'Attempting to access property of undefined or null',
+      suspect: 'frame',
       extract: extractProperty,
       diffTemplate: (property) => {
         const access = propertyAccess(property);
@@ -322,7 +378,7 @@ export function buildFallbackHints(errorText: string): {
         summary: 'The spirits are silent, but the signs point to a common issue.',
         rootCause: pattern.rootCause,
         diff: pattern.diffTemplate(value),
-        suspectLines: [1] // Generic line since we can't reliably extract from all errors
+        suspectLines: [pattern.suspect === 'frame' ? (findFirstFrameLine(errorText) ?? 1) : 1]
       };
     }
   }
