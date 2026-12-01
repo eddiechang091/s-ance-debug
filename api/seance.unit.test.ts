@@ -315,7 +315,9 @@ describe('deterministic fallback hints when every persona fails (REQ-3)', () => 
     const { consensus } = await seance(sample('python-modulenotfound'));
     expect(consensus.rootCause).toBe('Python module not found');
     expect(consensus.suspectLines).toEqual([1]);
-    expect(consensus.diff).toBe('--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1,0 +1,1 @@\n+database');
+    // Updated (item 3 of the 4.1 follow-up): the old expectation `-1,0 +1,1` encoded the bad hunk header.
+    // A pure addition into a new file is `--- /dev/null` with `-0,0 +1,N`.
+    expect(consensus.diff).toBe('--- /dev/null\n+++ b/requirements.txt\n@@ -0,0 +1,1 @@\n+database');
   });
 
   it('ModuleNotFoundError: handles dotted names and is case-insensitive', async () => {

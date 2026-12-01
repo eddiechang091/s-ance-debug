@@ -272,68 +272,56 @@ export function clampSuspectLines(suspectLines: unknown, lineCount: number): num
  * Build fallback hints using regex patterns when all personas fail.
  * Detects common errors and provides actionable advice.
  */
-function buildFallbackHints(errorText: string): {
+export function buildFallbackHints(errorText: string): {
   summary: string;
   rootCause: string;
   diff: string;
   suspectLines: number[];
 } {
-  // Regex patterns for common errors
-  const patterns = [
+  // Each pattern resolves its value once; a null result means "does not apply",
+  // so the next pattern (and finally the generic hint) is tried.
+  const patterns: Array<{
+    rootCause: string;
+    extract: (errorText: string) => string | null;
+    diffTemplate: (value: string) => string;
+  }> = [
     {
-      regex: /EADDRINUSE[:\s]+(?:.*?[:\[])?(\d{2,5})/i,
       rootCause: 'Port already in use',
-      fix: (match: RegExpMatchArray) => {
-        const port = match[1];
-        return `Check if another process is using port ${port}. Try: lsof -i :${port} or netstat -ano | findstr ${port}`;
-      },
-      diffTemplate: (port: string) => 
-`--- a/server.js
-+++ b/server.js
-@@ -1,3 +1,4 @@
-+// FIX: Kill the process on port ${port}, or change to a different port
- const PORT = process.env.PORT || ${port};
- app.listen(PORT);`
+      extract: extractPort,
+      diffTemplate: (port) =>
+        buildFileDiff('a/server.js', 'b/server.js', 1, [
+          { op: '+', text: `// FIX: Kill the process on port ${port}, or change to a different port` },
+          { op: ' ', text: `const PORT = process.env.PORT || ${port};` },
+          { op: ' ', text: 'app.listen(PORT);' },
+        ]),
     },
     {
-      regex: /ModuleNotFoundError[:\s]+.*?['"]([^'"]+)['"]/i,
       rootCause: 'Python module not found',
-      fix: (match: RegExpMatchArray) => {
-        const module = match[1];
-        return `Install the missing module: pip install ${module}`;
-      },
-      diffTemplate: (module: string) =>
-`--- a/requirements.txt
-+++ b/requirements.txt
-@@ -1,0 +1,1 @@
-+${module}`
+      extract: (text) => text.match(/ModuleNotFoundError[:\s]+.*?['"]([^'"]+)['"]/i)?.[1] ?? null,
+      // Pure addition to a new file: the old side is empty, so `-0,0`.
+      diffTemplate: (module) =>
+        buildFileDiff('/dev/null', 'b/requirements.txt', 1, [{ op: '+', text: module }]),
     },
     {
-      regex: /Cannot read propert(?:y|ies) (?:of |['"])?(?:undefined|null)?(?: \(reading ['"](\w+)['"]\))?/i,
       rootCause: 'Attempting to access property of undefined or null',
-      fix: (match: RegExpMatchArray) => {
-        const property = match[1] || 'property';
-        return `Add null check before accessing property '${property}'. Use optional chaining (?.) or validate the object exists.`;
+      extract: extractProperty,
+      diffTemplate: (property) => {
+        const access = propertyAccess(property);
+        return buildFileDiff('a/code.js', 'b/code.js', 1, [
+          { op: '-', text: `const value = obj${access.plain};` },
+          { op: '+', text: `const value = obj${access.optional}; // or check if (obj) first` },
+        ]);
       },
-      diffTemplate: (property: string) =>
-`--- a/code.js
-+++ b/code.js
-@@ -1,2 +1,2 @@
--const value = obj.${property};
-+const value = obj?.${property}; // or check if (obj) first`
     },
   ];
 
-  // Try each pattern
   for (const pattern of patterns) {
-    const match = errorText.match(pattern.regex);
-    if (match) {
-      const diff = pattern.diffTemplate(match[1]);
-      
+    const value = pattern.extract(errorText);
+    if (value !== null) {
       return {
         summary: 'The spirits are silent, but the signs point to a common issue.',
         rootCause: pattern.rootCause,
-        diff,
+        diff: pattern.diffTemplate(value),
         suspectLines: [1] // Generic line since we can't reliably extract from all errors
       };
     }
@@ -343,32 +331,129 @@ function buildFallbackHints(errorText: string): {
   return {
     summary: 'The spirits are silent. Check the first frame of your stack trace for clues.',
     rootCause: 'Unable to determine root cause without spirit guidance',
-    diff: `--- a/code.txt
-+++ b/code.txt
-@@ -1,1 +1,2 @@
- // Review the first line of your stack trace
-+// Consider: null checks, missing imports, type mismatches, or environment issues`,
+    diff: buildFileDiff('a/code.txt', 'b/code.txt', 1, [
+      { op: ' ', text: '// Review the first line of your stack trace' },
+      { op: '+', text: '// Consider: null checks, missing imports, type mismatches, or environment issues' },
+    ]),
     suspectLines: [1]
   };
 }
 
+type DiffLine = { op: ' ' | '+' | '-'; text: string };
+
 /**
- * Validate that a diff string has proper unified diff format.
- * Must contain ---, +++, and at least one @@ hunk marker.
+ * Build `--- old`/`+++ new` headers plus one hunk whose `@@ -a,b +c,d @@` counts
+ * are computed from the actual lines: b = context + removed, d = context + added.
+ * `start` is the 1-based first line of the hunk. When a side has no lines (a pure
+ * addition into a new file) its start is 0, the unified-diff form `-0,0 +1,N`.
  */
-function isValidDiff(diff: string): boolean {
-  return (
-    diff.includes('---') &&
-    diff.includes('+++') &&
-    diff.includes('@@')
-  );
+function buildFileDiff(oldPath: string, newPath: string, start: number, lines: DiffLine[]): string {
+  const oldCount = lines.filter((l) => l.op !== '+').length;
+  const newCount = lines.filter((l) => l.op !== '-').length;
+  const oldStart = oldCount === 0 ? Math.max(start - 1, 0) : start;
+  const newStart = newCount === 0 ? Math.max(start - 1, 0) : start;
+  return [
+    `--- ${oldPath}`,
+    `+++ ${newPath}`,
+    `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`,
+    ...lines.map((l) => `${l.op}${l.text}`),
+  ].join('\n');
+}
+
+const MAX_PORT = 65535;
+
+// A port directly after the EADDRINUSE token, e.g. `EADDRINUSE 3000`.
+const PORT_AFTER_TOKEN = /^[: \t]*(\d+)(?![\w.:])/;
+
+// A port in an address (`:::3000`, `[::]:8080`, `127.0.0.1:5000`, `localhost:3000`),
+// after `-i :`, or labelled (`port: 3000`). File locations such as `net.js:1314:16`
+// are not matched: the colon must not follow a word character or a dot, and the
+// digits must not be followed by another colon.
+const PORT_CANDIDATE =
+  /(?<![\w.])(?:(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]*\]|localhost|\*)?:+|port[ \t]*[:=]?[ \t]*)(\d+)(?![\d:])/gi;
+
+/**
+ * Find the port in an EADDRINUSE error. The port may be on a later line than the
+ * EADDRINUSE token. Candidates are read in text order; the full digit run is taken
+ * (never truncated) and a candidate outside 1..65535 is skipped in favour of the
+ * next one. Returns null when the text has no EADDRINUSE or no valid port.
+ */
+function extractPort(errorText: string): string | null {
+  const token = /EADDRINUSE/i.exec(errorText);
+  if (!token) return null;
+  const rest = errorText.slice(token.index + token[0].length);
+
+  const candidates: string[] = [];
+  const bare = PORT_AFTER_TOKEN.exec(rest);
+  if (bare) candidates.push(bare[1]);
+  for (const m of rest.matchAll(PORT_CANDIDATE)) candidates.push(m[1]);
+
+  for (const digits of candidates) {
+    const port = Number(digits);
+    if (port >= 1 && port <= MAX_PORT) return String(port);
+  }
+  return null;
+}
+
+/**
+ * Resolve the property named by a "Cannot read propert(y|ies)" error, once.
+ * Handles `Cannot read properties of undefined (reading 'x')` and the older
+ * `Cannot read property 'x' of null`. Returns 'property' when the message does
+ * not name one, and null when the text is not this error.
+ */
+function extractProperty(errorText: string): string | null {
+  const start = errorText.search(/Cannot read propert(?:y|ies)/i);
+  if (start === -1) return null;
+  const line = errorText.slice(start).split(/\r\n|\r|\n/, 1)[0];
+  const singular = /^Cannot read property\s+['"]([^'"]+)['"]/i.exec(line);
+  const plural = /\(reading ['"]([^'"]+)['"]\)/i.exec(line);
+  return singular?.[1] ?? plural?.[1] ?? 'property';
+}
+
+/** Dot access for plain identifiers, bracket access otherwise (`a-b` is not valid after a dot). */
+function propertyAccess(property: string): { plain: string; optional: string } {
+  if (/^[A-Za-z_$][\w$]*$/.test(property)) {
+    return { plain: `.${property}`, optional: `?.${property}` };
+  }
+  const quoted = `'${property.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  return { plain: `[${quoted}]`, optional: `?.[${quoted}]` };
+}
+
+const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
+
+function splitDiffLines(diff: string): string[] {
+  const lines = diff.split(/\r\n|\r|\n/);
+  // A trailing newline produces one empty trailing entry that is not a diff line.
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+/**
+ * Validate that a diff string has proper unified diff format: a `--- ` header
+ * immediately followed by a `+++ ` header, and a well-formed `@@ -a,b +c,d @@`
+ * hunk header after them.
+ *
+ * This MUST stay in step with `isValidUnifiedDiff` in src/components/DiffView.tsx
+ * (the UI refuses to render a diff this function would accept otherwise). The logic
+ * is duplicated because api/ is a Vercel function bundle and must not import from
+ * the Vite src/ tree; api/seance.diff.test.ts runs one corpus through both.
+ */
+export function isValidDiff(diff: string): boolean {
+  if (typeof diff !== 'string' || diff.trim() === '') return false;
+  const lines = splitDiffLines(diff);
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (lines[i].startsWith('--- ') && lines[i + 1].startsWith('+++ ')) {
+      return lines.slice(i + 2).some((l) => HUNK_HEADER.test(l));
+    }
+  }
+  return false;
 }
 
 /**
  * Build a fallback consensus from the best persona fix.
  * Uses the first successful persona's output.
  */
-function buildFallbackConsensus(
+export function buildFallbackConsensus(
   successfulPersonas: Array<{ name: string; response: PersonaResponse }>,
   errorText: string
 ): {
@@ -382,7 +467,8 @@ function buildFallbackConsensus(
   
   // Extract filename from error text if possible (simple heuristic)
   let filename = 'code.txt';
-  const fileMatch = errorText.match(/(?:at|in|from)\s+([^\s:]+\.(?:ts|js|tsx|jsx|py|java|cpp|c|go|rs|rb))/i);
+  // The extension must end the name: `x.jsx` stays `x.jsx`, and `x.json` / `x.tsconfig` do not match.
+  const fileMatch = errorText.match(/\b(?:at|in|from)\s+([^\s:]+\.(?:tsx|jsx|ts|js|py|java|cpp|c|go|rs|rb))(?![\w-]|\.\w)/i);
   if (fileMatch) {
     filename = fileMatch[1];
   }
@@ -402,13 +488,19 @@ function buildFallbackConsensus(
  * Build a minimal unified diff hunk from a fix description.
  * This is a fallback when synthesis doesn't produce a proper diff.
  */
-function buildDiffHunk(filename: string, fix: string, suspectLine: number): string {
-  // Create a simple diff showing the fix as a comment/note
-  const lineNum = suspectLine || 1;
-  
-  return `--- a/${filename}
-+++ b/${filename}
-@@ -${lineNum},1 +${lineNum},2 @@
- // Existing code
-+// FIX: ${fix}`;
+export function buildDiffHunk(filename: string, fix: string, suspectLine: number): string {
+  // Hunk starts must be positive integers; the model can return anything.
+  const lineNum = Number.isInteger(suspectLine) && suspectLine >= 1 ? suspectLine : 1;
+
+  // One comment line per line of the fix, so a multi-line fix stays inside the hunk.
+  const fixLines = fix.trim().split(/\r\n|\r|\n/);
+  const added: DiffLine[] = fixLines.map((text, i) => ({
+    op: '+',
+    text: (i === 0 ? `// FIX: ${text}` : `// ${text}`).trimEnd(),
+  }));
+
+  return buildFileDiff(`a/${filename}`, `b/${filename}`, lineNum, [
+    { op: ' ', text: '// Existing code' },
+    ...added,
+  ]);
 }
