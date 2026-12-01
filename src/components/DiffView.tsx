@@ -70,18 +70,18 @@ export function classifyDiffLines(diff: string): ClassifiedDiffLine[] {
 }
 
 const LINE_STYLES: Record<DiffLineKind, string> = {
-  meta: 'text-purple-300/50 italic',
-  'file-old': 'text-purple-200/80 font-semibold',
-  'file-new': 'text-purple-200/80 font-semibold',
-  hunk: 'bg-sky-900/20 text-sky-300/90',
+  meta: 'text-parchment-400 italic',
+  'file-old': 'text-parchment-100 font-semibold',
+  'file-new': 'text-parchment-100 font-semibold',
+  hunk: 'bg-sky-900/20 text-sky-300',
   added: 'bg-emerald-900/30 text-emerald-200',
   removed: 'bg-red-900/30 text-red-200',
-  context: 'text-purple-100/70',
+  context: 'text-parchment-200',
 };
 
 const BUTTON_STYLE =
-  'rounded border border-amber-700/50 bg-purple-900/40 px-3 py-1.5 font-serif text-sm text-amber-200 ' +
-  'transition-colors hover:bg-purple-800/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70';
+  'rounded border border-candle-700/60 bg-crypt-800 px-3 py-1.5 font-serif text-sm text-candle-200 ' +
+  'transition-colors hover:bg-crypt-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-candle-400/70';
 
 const FEEDBACK_MS = 4000;
 
@@ -104,24 +104,24 @@ export default function DiffView({ consensus }: DiffViewProps) {
 
   return (
     <section aria-label="The verdict" className="w-full max-w-5xl mx-auto space-y-4 text-left">
-      <div className="rounded-lg border border-amber-700/40 bg-purple-950/40 p-4">
-        <h3 className="mb-2 font-serif text-lg text-amber-300/90">The Spirits Agree</h3>
-        <p className="text-sm leading-relaxed text-purple-50/90">{summary}</p>
+      <div className="candle-halo rounded-lg border border-candle-700/50 bg-crypt-900 p-4">
+        <h3 className="mb-2 font-serif text-lg text-candle-300">The Spirits Agree</h3>
+        <p className="text-sm leading-relaxed text-parchment-100">{summary}</p>
       </div>
 
-      <div className="rounded-lg border border-purple-800/40 bg-purple-950/40 p-4">
-        <h3 className="mb-2 font-serif text-lg text-amber-300/90">Root Cause</h3>
-        <p className="text-sm leading-relaxed text-purple-50/90">{rootCause}</p>
+      <div className="rounded-lg border border-crypt-600 bg-crypt-900 p-4">
+        <h3 className="mb-2 font-serif text-lg text-candle-300">Root Cause</h3>
+        <p className="text-sm leading-relaxed text-parchment-100">{rootCause}</p>
       </div>
 
-      <div className="rounded-lg border border-purple-800/40 bg-purple-950/40 p-4">
-        <h3 className="mb-2 font-serif text-lg text-amber-300/90">The Banishing Diff</h3>
+      <div className="rounded-lg border border-crypt-600 bg-crypt-900 p-4">
+        <h3 className="mb-2 font-serif text-lg text-candle-300">The Banishing Diff</h3>
         {valid ? (
           <>
           <pre
             aria-label="Unified diff"
             data-testid="diff-body"
-            className="overflow-x-auto rounded border border-purple-800/40 bg-black/40 py-2 font-mono text-xs leading-relaxed"
+            className="overflow-x-auto rounded border border-crypt-600 bg-black/40 py-2 font-mono text-xs leading-relaxed"
           >
             <code className="block min-w-max">
               {classifyDiffLines(diff).map((line, i) => (
@@ -147,7 +147,7 @@ export default function DiffView({ consensus }: DiffViewProps) {
               aria-live="polite"
               data-testid="copy-status"
               className={`font-serif text-sm italic ${
-                copyState === 'failed' ? 'text-red-300/90' : 'text-amber-300/90'
+                copyState === 'failed' ? 'text-red-300' : 'text-candle-300'
               }`}
             >
               {copyState === 'copied' ? COPY_SUCCESS_MESSAGE : copyState === 'failed' ? COPY_FAILURE_MESSAGE : ''}
@@ -155,7 +155,7 @@ export default function DiffView({ consensus }: DiffViewProps) {
           </div>
           </>
         ) : (
-          <p role="status" className="font-serif italic text-purple-300/60">
+          <p role="status" className="font-serif italic text-parchment-300">
             ✦ The spirits could not agree on a diff. No diff could be produced.
           </p>
         )}
