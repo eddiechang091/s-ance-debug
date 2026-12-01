@@ -241,6 +241,18 @@
         "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
         "timestamp": 1796140647663
       }
+    ],
+    "3.6 `App.tsx` integration: idle → conjuring → debate → verdict state machine, staged ghost reveal, exact-text Planchette. (REQ-2, REQ-3, REQ-4)": [
+      {
+        "executionId": "5c97ed5d-e9f4-4dc3-8fb0-c2a34ac3fee3",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796141412215
+      },
+      {
+        "executionId": "5c97ed5d-e9f4-4dc3-8fb0-c2a34ac3fee3",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796141648024
+      }
     ]
   }
 }
