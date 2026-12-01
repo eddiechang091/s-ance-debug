@@ -283,6 +283,42 @@
         "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
         "timestamp": 1796141648024
       }
+    ],
+    "5.3 Write the Kiro usage write-up (specs, hook, steering, MCP — see `HOW-KIRO-WAS-USED.md`). (Submission rule)": [
+      {
+        "executionId": "59ef394e-607e-4e3c-947e-ad47167a7b79",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796150346939
+      },
+      {
+        "executionId": "59ef394e-607e-4e3c-947e-ad47167a7b79",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796150788544
+      },
+      {
+        "executionId": "59ef394e-607e-4e3c-947e-ad47167a7b79",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796150804813
+      },
+      {
+        "executionId": "59ef394e-607e-4e3c-947e-ad47167a7b79",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796151014907
+      }
+    ],
+    "4.3 Playwright MCP verification pass: paste sample → planchette settles → diff visible → copy works; screenshot each stage. (Design)": [
+      {
+        "executionId": "59ef394e-607e-4e3c-947e-ad47167a7b79",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796150786518
+      }
+    ],
+    "5.1 Production deploy from `main`; smoke-test the public URL in desktop Chrome. (REQ-8)": [
+      {
+        "executionId": "59ef394e-607e-4e3c-947e-ad47167a7b79",
+        "chatSessionId": "sess_f63064b3-984c-4f1e-be86-4af05c9e3a2c",
+        "timestamp": 1796150787196
+      }
     ]
   }
 }

@@ -32,13 +32,13 @@ Build order. Each task cites the requirement it satisfies. Check off as Kiro com
 ## Phase 4 — Hardening
 - [x] 4.1 Vitest unit tests: truncation, diff wrapping, rate limit, fallback regexes, prompt builders. (Design)
 - [x] 4.2 Fixture tests: all 3 samples produce a diff hunk with the LLM stubbed. (REQ-3, REQ-6)
-- [ ] 4.3 Playwright MCP verification pass: paste sample → planchette settles → diff visible → copy works; screenshot each stage. (Design)
+- [x] 4.3 Playwright MCP verification pass: paste sample → planchette settles → diff visible → copy works; screenshot each stage. (Design)
 - [x] 4.4 390px mobile check: no horizontal scroll, no clipped buttons. (REQ-8)
 - [x] 4.5 Verify no pasted error text appears in server logs; verify 429 after 21 rapid requests. (REQ-7)
 
 ## Phase 5 — Ship (Dec 3–4, submit by Dec 4 6:00 PM Halifax)
-- [ ] 5.1 Production deploy from `main`; smoke-test the public URL in desktop Chrome. (REQ-8)
+- [x] 5.1 Production deploy from `main`; smoke-test the public URL in desktop Chrome. (REQ-8)
 - [ ] 5.2 Record the demo video (<3 min, public YouTube): sample error → séance → planchette → diff → copy. (Submission rule)
-- [ ] 5.3 Write the Kiro usage write-up (specs, hook, steering, MCP — see `HOW-KIRO-WAS-USED.md`). (Submission rule)
+- [x] 5.3 Write the Kiro usage write-up (specs, hook, steering, MCP — see `HOW-KIRO-WAS-USED.md`). (Submission rule)
 - [ ] 5.4 Devpost submission: Frankenstein category, GitHub URL, demo URL, video, write-up. Save as draft early, submit before the deadline.
 - [ ] 5.5 Optional bonus: public blog post about the build (top-100 submissions with a blog post earn 2,000 bonus Kiro credits).
