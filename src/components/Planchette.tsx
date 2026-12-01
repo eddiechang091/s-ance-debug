@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { OuijaFooter, OuijaHeader } from './OuijaBoardArt';
 
 interface PlanchetteProps {
   /** The pasted error text, exactly as submitted. Rendered line by line. */
@@ -85,7 +86,8 @@ export default function Planchette({ errorText, suspectLines }: PlanchetteProps)
     (reducedMotion || (settledFor?.text === errorText && settledFor.row === targetRow));
   const targetY = hasTarget ? `${targetRow * ROW_HEIGHT_REM}rem` : '0rem';
 
-  return (
+  // The settle logic, rows, planchette and caption live in this panel; the board art frames it.
+  const errorPanel = (
     <div
       data-testid="planchette-board"
       data-target-line={targetRow !== null ? targetRow + 1 : undefined}
@@ -152,6 +154,19 @@ export default function Planchette({ errorText, suspectLines }: PlanchetteProps)
       <p role="status" className="sr-only">
         {settled && targetRow !== null ? `The planchette settles on line ${targetRow + 1}.` : ''}
       </p>
+    </div>
+  );
+
+  return (
+    <div
+      data-testid="ouija-board"
+      className="candle-halo mx-auto w-full max-w-3xl rounded-xl border-2 border-candle-700/60 bg-gradient-to-b from-crypt-800 to-crypt-900 p-2 sm:p-3"
+    >
+      <div className="rounded-lg border border-candle-700/30 p-2 text-parchment-200 sm:p-3">
+        <OuijaHeader />
+        <div className="my-2 min-w-0">{errorPanel}</div>
+        <OuijaFooter />
+      </div>
     </div>
   );
 }

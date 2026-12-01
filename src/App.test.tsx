@@ -404,6 +404,41 @@ describe('App flow', () => {
       expect(strip.compareDocumentPosition(diff) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
+    it('renders the verdict on a ouija board that holds the pasted error, only at the verdict', async () => {
+      mockedPost.mockResolvedValue(makeResponse())
+      render(<App />)
+
+      submit('a\nb\nc')
+      for (let i = 0; i < 200 && phase() !== 'verdict'; i++) {
+        await advance(100)
+        if (phase() !== 'verdict') expect(screen.queryByTestId('ouija-board')).toBeNull()
+      }
+
+      const board = screen.getByTestId('ouija-board')
+      expect(board.querySelectorAll('[data-board-letter]')).toHaveLength(26)
+      expect(board.querySelectorAll('[data-board-number]')).toHaveLength(10)
+      expect(board.querySelector('[data-board="yes"]')).not.toBeNull()
+      expect(board.querySelector('[data-board="goodbye"]')).not.toBeNull()
+      // The pasted lines and the planchette sit in the middle of the board.
+      expect(board).toContainElement(screen.getByTestId('planchette-board'))
+      expect(board).toContainElement(screen.getByTestId('planchette'))
+      // Board stays between the debate terminal and the agreement strip.
+      const strip = screen.getByTestId('agreement-strip')
+      expect(board.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      await advance(2500)
+      expect(screen.getByTestId('planchette-board').getAttribute('data-settled')).toBe('true')
+    })
+
+    it('shows no board when the spirits reach no verdict', async () => {
+      mockedPost.mockResolvedValue(makeResponse({ consensus: null }))
+      render(<App />)
+
+      submit('a\nb\nc')
+      await runToVerdict()
+      expect(screen.queryByTestId('ouija-board')).toBeNull()
+    })
+
     it('shows a split vote and a silent ghost in the strip', async () => {
       const lines = (suspectLines: number[]) => ({ diagnosis: 'd', suspectLines, fix: 'f' })
       mockedPost.mockResolvedValue(
