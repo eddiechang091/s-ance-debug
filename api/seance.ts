@@ -228,7 +228,7 @@ export default async function handler(
         typeof parsed.diff === 'string' &&
         Array.isArray(parsed.suspectLines)
       ) {
-        const repairedDiff = repairHunkCounts(parsed.diff);
+        const repairedDiff = repairDiff(parsed.diff, errorText);
         if (!isShippableDiff(repairedDiff)) {
           throw new Error('Invalid synthesis response structure or diff format');
         }
@@ -247,13 +247,13 @@ export default async function handler(
   // fallback or regex hints), keep only suspect lines that exist in the
   // (possibly truncated) pasted text. N is counted with the same rule the
   // prompts and the Planchette use.
-  // The same single assembly point repairs the diff's hunk counts, so every path
-  // (synthesis, persona fallback, regex hints) ships a diff with counts that match
-  // its body. Repair is idempotent, so an already repaired synthesis diff is unchanged.
+  // The same single assembly point repairs the diff (whitespace, then hunk counts), so every
+  // path (synthesis, persona fallback, regex hints) ships a diff with counts that match its
+  // body. Repair is idempotent, so an already repaired synthesis diff is unchanged.
   if (consensus) {
     consensus = {
       ...consensus,
-      diff: repairHunkCounts(consensus.diff),
+      diff: repairDiff(consensus.diff, errorText),
       suspectLines: clampSuspectLines(consensus.suspectLines, countErrorLines(errorText))
     };
   }
@@ -665,6 +665,8 @@ interface ScannedHunk {
   newCount: number;
   /** Length of the run of empty lines at the end of the body. */
   trailingBlanks: number;
+  /** Index of the last body line that is not an empty line (the header's own index when there is none). */
+  lastBodyIndex: number;
   /** Body lines other than empty lines (context, `-`, `+`, `\`). */
   contentLines: number;
 }
@@ -732,6 +734,7 @@ function scanHunks(lines: SourceLine[]): ScannedHunk[] | null {
         oldCount: 0,
         newCount: 0,
         trailingBlanks: 0,
+        lastBodyIndex: i,
         contentLines: 0,
       };
       hunks.push(current);
@@ -772,6 +775,7 @@ function scanHunks(lines: SourceLine[]): ScannedHunk[] | null {
     current.newCount += pendingBlanks;
     pendingBlanks = 0;
     current.contentLines++;
+    current.lastBodyIndex = i;
     if (op === ' ') {
       current.oldCount++;
       current.newCount++;
@@ -842,6 +846,116 @@ function countPart(written: string | undefined): string {
   return written === undefined ? '' : `,${written}`;
 }
 
+// ---------------------------------------------------------------------------
+// Whitespace repair: the spurious space after `-` / `+`
+// ---------------------------------------------------------------------------
+
+/** Anchors shorter than this (`}`, `)`, `else:`) match too many pasted lines to be evidence. */
+const MIN_ANCHOR_LENGTH = 4;
+
+/**
+ * Traceback formats put a source line this far to the right of where it sits in the file:
+ * CPython prints the stripped line after 4 spaces, pytest-style short tracebacks after 2,
+ * and an excerpt copied from a file or a Node code frame after 0.
+ */
+const PASTE_INDENT_OFFSETS = [0, 2, 4] as const;
+
+/** Number of leading spaces, or null when a tab comes before the first other character. */
+function leadingSpaces(text: string): number | null {
+  let n = 0;
+  while (n < text.length && text[n] === ' ') n++;
+  return text[n] === '\t' ? null : n;
+}
+
+/**
+ * Indentations the pasted error text allows for a line of source code, keyed by the line's
+ * trimmed text. A pasted line indented p spaces could be a file line indented p, p-2 or p-4
+ * (see PASTE_INDENT_OFFSETS); the result holds those values, never negative.
+ */
+function allowedIndents(errorText: string): Map<string, Set<number>> {
+  const byText = new Map<string, Set<number>>();
+  for (const line of splitErrorLines(errorText)) {
+    const text = line.trim();
+    const p = leadingSpaces(line);
+    if (text.length < MIN_ANCHOR_LENGTH || p === null) continue;
+    let set = byText.get(text);
+    if (set === undefined) byText.set(text, (set = new Set()));
+    for (const offset of PASTE_INDENT_OFFSETS) if (p - offset >= 0) set.add(p - offset);
+  }
+  return byText;
+}
+
+/**
+ * Remove the one spurious space a model sometimes writes between the `-`/`+` marker and the
+ * code (`- from database import x`, which means the line ` from database import x`, so
+ * `patch` cannot find it). The marker column is not part of the code, so the first space of
+ * every changed line is dropped, but only when the evidence says the model did that.
+ *
+ * Evidence is the pasted error text. A removed (`-`) line that also appears in the pasted
+ * text (compared by trimmed content) must sit at one of the indentations that line could have
+ * in the file (allowedIndents). Source indentation moves in whole steps and the spurious space
+ * shifts it by exactly one, so an indentation one above an allowed value is spurious, and an
+ * allowed value is real. A line the pasted text does not contain proves nothing either way.
+ *
+ * A hunk is rewritten only when at least one removed line is spurious by that test, none is
+ * real, and every non-empty `-`/`+` line of the hunk starts with a space (the habit is
+ * systematic, and the paired `+` lines carry it too). Then one leading space is removed from
+ * each of them. Context lines, headers, hunk counts and line breaks are never touched, so
+ * the counts stay correct. Anything else (genuine indentation, a line that is not in the
+ * pasted text, a mixed hunk, a clean diff) is returned byte for byte. Never throws; running
+ * it twice gives the same string.
+ */
+export function normalizeDiffWhitespace(diff: string, errorText: string): string {
+  if (typeof diff !== 'string' || typeof errorText !== 'string') return diff;
+  try {
+    const lines = splitKeepingEol(diff);
+    const hunks = scanHunks(lines);
+    if (hunks === null) return diff;
+    const allowed = allowedIndents(errorText);
+
+    let changed = false;
+    for (const hunk of hunks) {
+      const edited: number[] = [];
+      let spurious = 0;
+      let real = 0;
+      let systematic = true;
+
+      for (let i = hunk.headerIndex + 1; i <= hunk.lastBodyIndex; i++) {
+        const { text } = lines[i];
+        const op = text[0];
+        if (op !== '-' && op !== '+') continue;
+        const code = text.slice(1);
+        if (code !== '' && code[0] !== ' ') {
+          systematic = false;
+          break;
+        }
+        if (code !== '') edited.push(i);
+
+        if (op !== '-') continue;
+        const indent = leadingSpaces(code);
+        const set = allowed.get(code.trim());
+        if (indent === null || set === undefined) continue;
+        if (set.has(indent)) real++;
+        else if (set.has(indent - 1)) spurious++;
+      }
+
+      if (!systematic || spurious === 0 || real > 0) continue;
+      for (const i of edited) lines[i].text = lines[i].text[0] + lines[i].text.slice(2);
+      changed = true;
+    }
+    return changed ? lines.map((l) => l.text + l.eol).join('') : diff;
+  } catch {
+    return diff;
+  }
+}
+
+/**
+ * The repair applied to every diff before it is shipped: whitespace first (it needs the
+ * pasted text), then the hunk counts. The result is what the isShippableDiff gate checks.
+ */
+export function repairDiff(diff: string, errorText: string): string {
+  return repairHunkCounts(normalizeDiffWhitespace(diff, errorText));
+}
 /**
  * True when every hunk's declared counts match its body (same counting rules as
  * repairHunkCounts). False when the diff has no hunk or a malformed hunk header.
