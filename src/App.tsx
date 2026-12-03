@@ -4,6 +4,7 @@ import GhostPanel from './components/GhostPanel'
 import Planchette from './components/Planchette'
 import DiffView from './components/DiffView'
 import AgreementStrip from './components/AgreementStrip'
+import IdleGhosts from './components/IdleGhosts'
 import { postSeance, type SeanceResponse } from './lib/api'
 import { prefersReducedMotion } from './lib/motion'
 
@@ -150,8 +151,12 @@ export default function App() {
         while a ouija planchette points at the buggy line.
       </p>
 
-      <div className="mt-10 w-full max-w-2xl">
-        <SeanceInput onSubmit={handleSubmit} isLoading={isBusy} />
+      <div className="mt-6 w-full max-w-2xl">
+        {/* Idle area: ghosts wander here before the séance, above (never over) the input. */}
+        <IdleGhosts active={phase === 'idle'} />
+        <div className="relative z-10 mt-2">
+          <SeanceInput onSubmit={handleSubmit} isLoading={isBusy} />
+        </div>
       </div>
 
       {error && (

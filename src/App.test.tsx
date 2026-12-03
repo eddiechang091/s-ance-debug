@@ -89,6 +89,29 @@ describe('App flow', () => {
     expect(screen.getByRole('button', { name: /Begin the S.ance/i }).hasAttribute('disabled')).toBe(true)
   })
 
+  it('lets the ghosts wander above the input only while idle (task 5.9)', async () => {
+    const pending = deferred<SeanceResponse>()
+    mockedPost.mockReturnValue(pending.promise)
+    render(<App />)
+
+    const area = screen.getByTestId('idle-ghosts')
+    expect(area.getAttribute('data-wander')).toBe('running')
+    expect(area.querySelectorAll('[data-wander-ghost]')).toHaveLength(3)
+    // The wander layer holds none of the controls, and comes before them in the page.
+    const textarea = screen.getByPlaceholderText(/Paste your error trace/i)
+    expect(area.contains(textarea)).toBe(false)
+    expect(area.querySelectorAll('button')).toHaveLength(0)
+    expect(area.compareDocumentPosition(textarea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    submit('TypeError: boom')
+    await advance(0)
+
+    expect(phase()).toBe('conjuring')
+    expect(screen.getByTestId('idle-ghosts').getAttribute('data-wander')).toBe('stopped')
+    // The summoning log is unchanged by the wander.
+    expect(screen.getByText('$ seance --summon')).toBeTruthy()
+  })
+
   it('goes conjuring while the request is pending, with the input locked', async () => {
     const pending = deferred<SeanceResponse>()
     mockedPost.mockReturnValue(pending.promise)
