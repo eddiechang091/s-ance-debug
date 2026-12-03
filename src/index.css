@@ -203,6 +203,20 @@ body::before {
   animation: cursorBlink 1.1s steps(1, end) infinite;
 }
 
+/* Idle ghost wander (task 5.9). A faint candlelit floor for the ghosts to roam on.
+   The ghosts are moved by one requestAnimationFrame loop that writes only `transform`
+   (src/components/IdleGhosts.tsx); there is no CSS animation here to switch off. */
+.idle-ghosts {
+  background: radial-gradient(ellipse 70% 80% at 50% 100%, rgba(217, 154, 43, 0.07), transparent 75%);
+  border-bottom: 1px solid rgba(61, 46, 34, 0.6);
+}
+
+.wander-ghost {
+  will-change: transform;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 6px rgba(232, 184, 79, 0.35));
+}
+
 @media (prefers-reduced-motion: reduce) {
   body::before,
   .seance-title,
