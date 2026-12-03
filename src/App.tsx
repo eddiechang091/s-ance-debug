@@ -5,8 +5,10 @@ import Planchette from './components/Planchette'
 import DiffView from './components/DiffView'
 import AgreementStrip from './components/AgreementStrip'
 import IdleGhosts from './components/IdleGhosts'
+import MusicToggle from './components/MusicToggle'
 import { postSeance, type SeanceResponse } from './lib/api'
 import { prefersReducedMotion } from './lib/motion'
+import { useBackgroundMusic } from './lib/useBackgroundMusic'
 
 /**
  * idle -> conjuring (waiting for / receiving ghosts) -> debate (all ghosts shown)
@@ -53,6 +55,8 @@ export default function App() {
    * so any other text (e.g. the untrimmed textarea value) would shift line numbers.
    */
   const [submittedText, setSubmittedText] = useState<string>('')
+
+  const music = useBackgroundMusic()
 
   const runIdRef = useRef<number>(0)
   const timersRef = useRef<number[]>([])
@@ -136,8 +140,12 @@ export default function App() {
   return (
     <main
       data-phase={phase}
-      className="min-h-screen flex flex-col items-center px-6 py-12 text-center"
+      className="relative min-h-screen flex flex-col items-center px-6 py-12 text-center"
     >
+      {/* Sits in the top padding, clear of the title, the input and the ghosts. */}
+      <div className="absolute right-3 top-3 z-20">
+        <MusicToggle muted={music.muted} onToggle={music.toggleMuted} />
+      </div>
       <p className="text-sm tracking-[0.3em] uppercase text-candle-500">
         Kiroween 2026 &middot; Frankenstein
       </p>
@@ -199,6 +207,29 @@ export default function App() {
           )}
         </div>
       )}
+
+      <footer className="mt-auto pt-12 text-xs text-parchment-400">
+        <p data-testid="music-credit">
+          Ghost Story &mdash; Kevin MacLeod (
+          <a
+            href="https://incompetech.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-candle-700/60 underline-offset-2 hover:text-parchment-200"
+          >
+            incompetech.com
+          </a>
+          ), licensed under{' '}
+          <a
+            href="https://creativecommons.org/licenses/by/3.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-candle-700/60 underline-offset-2 hover:text-parchment-200"
+          >
+            CC BY 3.0
+          </a>
+        </p>
+      </footer>
     </main>
   )
 }

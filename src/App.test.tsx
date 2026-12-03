@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 import { postSeance, type SeanceResponse } from './lib/api'
 
@@ -73,11 +73,46 @@ describe('App flow', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     mockedPost.mockReset()
+    window.localStorage.clear()
+    // jsdom cannot play media; behave like a browser that blocks autoplay.
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() =>
+      Promise.reject(new DOMException('blocked', 'NotAllowedError')),
+    )
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
+    // Unmount while play/pause are still stubbed (jsdom has no media playback).
+    cleanup()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the music toggle and the track credit (task 5.10)', () => {
+    render(<App />)
+    const toggle = screen.getByRole('button', { name: 'Mute music' })
+    // The toggle is not part of the input area.
+    const textarea = screen.getByPlaceholderText(/Paste your error trace/i)
+    expect(toggle.compareDocumentPosition(textarea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('idle-ghosts').contains(toggle)).toBe(false)
+    expect(screen.getByTestId('music-credit').textContent).toBe(
+      'Ghost Story \u2014 Kevin MacLeod (incompetech.com), licensed under CC BY 3.0',
+    )
+  })
+
+  it('runs the séance unchanged while the music is muted', async () => {
+    mockedPost.mockResolvedValue(makeResponse())
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mute music' }))
+    expect(screen.getByRole('button', { name: 'Unmute music' })).toBeTruthy()
+
+    submit('a\nb\nc')
+    await runToVerdict()
+    expect(phase()).toBe('verdict')
+    expect(screen.getByText(/Banishing Diff/i)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Unmute music' })).toBeTruthy()
   })
 
   it('starts idle with no ghosts, planchette or diff', () => {
