@@ -217,6 +217,28 @@ body::before {
   filter: drop-shadow(0 0 6px rgba(232, 184, 79, 0.35));
 }
 
+/* Collision particles and reaction marks (task 5.11). Colour and shape are set once per
+   particle; the loop then moves them with `transform` and fades them with `opacity`. */
+.idle-particle,
+.idle-mark {
+  will-change: transform, opacity;
+}
+
+.idle-mark {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.idle-mark-sysadmin {
+  color: #f0643c;
+  text-shadow: 0 0 4px rgba(240, 100, 60, 0.6);
+}
+
+.idle-mark-duck {
+  color: #fde68a;
+  text-shadow: 0 0 4px rgba(253, 230, 138, 0.6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   body::before,
   .seance-title,

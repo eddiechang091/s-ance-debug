@@ -140,5 +140,104 @@ describe('IdleGhosts (task 5.9)', () => {
     expect(layer().getAttribute('data-wander')).toBe('static');
     expect(ghostEls().map((g) => g.style.left)).toEqual(['12%', '50%', '88%']);
     for (const el of ghostEls()) expect(el.style.top).toBe('50%');
+    // Task 5.11: no particles and no reactions under reduced motion.
+    expect(layer().querySelectorAll('.idle-particle, [data-mark]')).toHaveLength(0);
+    for (const el of ghostEls()) expect(el.dataset.reaction).toBeUndefined();
+  });
+});
+
+describe('IdleGhosts collisions (task 5.11)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(672);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(96);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const particleEls = (): HTMLElement[] =>
+    Array.from(document.querySelectorAll<HTMLElement>('.idle-particle'));
+  const liveParticles = (): HTMLElement[] => particleEls().filter((el) => el.dataset.particle);
+  const particleCount = (): number => Number(layer().dataset.particles ?? '0');
+
+  it('roams an inset floor inside the decorative layer, with particles and marks inside it too', () => {
+    stubFrames();
+    render(<IdleGhosts active rng={seeded(6)} />);
+    const floor = layer().querySelector<HTMLElement>('[data-wander-floor]');
+    expect([floor?.style.left, floor?.style.top, floor?.style.right, floor?.style.bottom]).toEqual(['6px', '6px', '6px', '6px']);
+    expect(floor?.querySelectorAll('[data-wander-ghost]')).toHaveLength(3);
+    expect(floor?.querySelectorAll('.idle-particle')).toHaveLength(48);
+    expect(Array.from(floor?.querySelectorAll('[data-mark]') ?? []).map((m) => m.textContent)).toEqual(['!', '?']);
+  });
+
+  it('shows a particle burst and a reaction on a collision, in the same single loop, then clears it', () => {
+    const frames = stubFrames();
+    render(<IdleGhosts active rng={seeded(7)} />);
+
+    let t = 0;
+    const tick = (): void => {
+      frames.flush(t);
+      t += 16;
+      expect(frames.pending()).toBe(1);
+    };
+    for (let i = 0; i < 2000 && particleCount() === 0; i++) tick();
+    expect(particleCount()).toBeGreaterThanOrEqual(8);
+
+    const live = liveParticles();
+    expect(live.length).toBe(particleCount());
+    for (const el of live) {
+      expect(el.style.transform).toMatch(/^translate3d\(.*scale\(/);
+      expect(Number(el.style.opacity)).toBeGreaterThan(0);
+      expect(el.style.left).toBe('');
+      expect(el.style.top).toBe('');
+    }
+    expect(ghostEls().some((g) => g.dataset.reaction)).toBe(true);
+
+    // Fading: the same particles are dimmer a few frames later.
+    const before = new Map(live.map((el) => [el, Number(el.style.opacity)]));
+    for (let i = 0; i < 6; i++) tick();
+    const stillLive = Array.from(before.keys()).filter((el) => el.dataset.particle);
+    expect(stillLive.length).toBeGreaterThan(0);
+    for (const el of stillLive) expect(Number(el.style.opacity)).toBeLessThan(before.get(el) ?? 0);
+
+    // Removed: eventually every particle is gone and its element hidden.
+    for (let i = 0; i < 3000 && particleCount() > 0; i++) tick();
+    expect(particleCount()).toBe(0);
+    expect(liveParticles()).toHaveLength(0);
+    for (const el of particleEls()) expect(el.style.opacity).toBe('0');
+  });
+
+  it('shows the "!" over an annoyed sysadmin', () => {
+    const frames = stubFrames();
+    render(<IdleGhosts active rng={seeded(8)} />);
+    const mark = (): HTMLElement => layer().querySelector<HTMLElement>('[data-mark="sysadmin"]') as HTMLElement;
+    let t = 0;
+    for (let i = 0; i < 3000 && Number(mark().style.opacity) < 0.5; i++) {
+      frames.flush(t);
+      t += 16;
+    }
+    expect(Number(mark().style.opacity)).toBeGreaterThanOrEqual(0.5);
+    expect(ghostEls()[0].dataset.reaction).toBe('annoyed');
+    expect(mark().style.transform).toMatch(/^translate3d\(/);
+  });
+
+  it('stops collisions and particles with the loop when the séance is summoned', () => {
+    const frames = stubFrames();
+    const rng = seeded(7);
+    const { rerender } = render(<IdleGhosts active rng={rng} />);
+    let t = 0;
+    for (let i = 0; i < 2000 && particleCount() === 0; i++) {
+      frames.flush(t);
+      t += 16;
+    }
+    expect(particleCount()).toBeGreaterThan(0);
+
+    rerender(<IdleGhosts active={false} rng={rng} />);
+    expect(frames.pending()).toBe(0);
+    const frozen = particleEls().map((el) => el.style.transform + el.style.opacity);
+    frames.flush(t + 16);
+    expect(particleEls().map((el) => el.style.transform + el.style.opacity)).toEqual(frozen);
   });
 });
