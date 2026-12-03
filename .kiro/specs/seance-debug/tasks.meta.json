@@ -341,6 +341,18 @@
         "chatSessionId": "sess_42f3fa24-a65c-4f6c-99b3-136cd359e744",
         "timestamp": 1796267255965
       }
+    ],
+    "5.10 Background music: a slow, spooky, mysterious ambient loop playing throughout the app as a background layer only. Track: \"Ghost Story\" by Kevin MacLeod (incompetech.com), Horror, ~5:20, CC BY 3.0 (commercial use allowed, attribution required); download the MP3 from the official source https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ghost%20Story.mp3 (~12 MB), bundle it as `public/audio/ghost-story.mp3` and verify it is a valid MP3 that plays. Do NOT use George Streicher's \"The Séance\" (mood reference only) or any other copyrighted track, and do NOT rip audio from YouTube. Playback: try to play on load (blocked by browser autoplay policy in most browsers; expected, not a bug); start playback on the first user interaction anywhere on the page (pointerdown/keydown), exactly once, never restarted or re-triggered by later interactions; `loop` on; low ambient volume (~0.3). A visible mute/unmute toggle button (clear icon + label, keyboard accessible) whose choice persists in localStorage across visits; muting stops the sound immediately, unmuting resumes it. Attribution credit line in the app (e.g. footer): `Ghost Story — Kevin MacLeod (incompetech.com), licensed under CC BY 3.0`. Must not interfere with the séance flow, debate, planchette or diff; no API change, no new dependencies. Verify with unit tests that the audio element is created with the bundled track, the mute toggle flips state and persists it, and the first-interaction handler starts playback exactly once; `npx tsc -b`, `npm run build` and the full `npx vitest run` suite green (report totals); Playwright visual check at desktop and 390px (mute toggle visible and not overlapping the input, summon button or ghosts; attribution credit visible). Git: branch `feature/background-music` off `main`, one atomic commit, push the branch, no PR; do not touch `HOW-KIRO-WAS-USED.md` (pinned to commit d771403). (Design)": [
+      {
+        "executionId": "433cac13-fe7a-490d-b2aa-ce6a7ccbb61b",
+        "chatSessionId": "sess_71171b22-9eb6-4905-b1e2-1c925693d908",
+        "timestamp": 1796269474817
+      },
+      {
+        "executionId": "433cac13-fe7a-490d-b2aa-ce6a7ccbb61b",
+        "chatSessionId": "sess_71171b22-9eb6-4905-b1e2-1c925693d908",
+        "timestamp": 1796270259244
+      }
     ]
   }
 }
